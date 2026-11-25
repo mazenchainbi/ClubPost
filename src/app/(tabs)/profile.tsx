@@ -1,4 +1,4 @@
-import { UserProfileView } from '@clerk/expo-native-components'
+import { UserProfileView } from '@clerk/expo/native-components'
 
 const ProfileScreen = () => {
   return <UserProfileView />

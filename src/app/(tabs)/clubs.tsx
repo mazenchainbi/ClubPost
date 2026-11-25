@@ -11,39 +11,13 @@ import {
   Alert,
 } from 'react-native';
 import { useSupabase } from '../../../lib/supabase';
+import { useApp } from '../../../lib/app-context';
+import Avatar from '../../../components/Avatar';
+import { useRouter } from 'expo-router';
+import { useUser } from '@clerk/expo';
 
 type University = { id: number; name: string; avatar_url: string | null };
 type Club = { id: number; name: string; description: string | null; avatar_url: string | null };
-
-// Round avatar: shows the image from the DB, or the first letter if missing / failed to load
-function Avatar({ url, name, size = 44 }: { url?: string | null; name: string; size?: number }) {
-  const [failed, setFailed] = useState(false);
-
-  useEffect(() => {
-    setFailed(false);
-  }, [url]);
-
-  if (url && !failed) {
-    return (
-      <Image
-        source={{ uri: url }}
-        onError={() => setFailed(true)}
-        style={{ width: size, height: size, borderRadius: size / 2, backgroundColor: '#E8E1D9' }}
-      />
-    );
-  }
-
-  return (
-    <View
-      style={{ width: size, height: size, borderRadius: size / 2 }}
-      className="bg-[#F6E7E2] items-center justify-center"
-    >
-      <Text className="text-[#C56A53] font-bold" style={{ fontSize: size * 0.42 }}>
-        {name?.trim().charAt(0).toUpperCase() || '?'}
-      </Text>
-    </View>
-  );
-}
 
 export default function ClubsScreen() {
   const supabase = useSupabase();
@@ -53,10 +27,60 @@ export default function ClubsScreen() {
   const [dropdownOpen, setDropdownOpen] = useState(false);
   const [uniSearch, setUniSearch] = useState('');
   const [clubSearch, setClubSearch] = useState('');
-  const [followedIds, setFollowedIds] = useState<number[]>([]);
+  const { followedIds, toggleFollow } = useApp();
   const [loadingUnis, setLoadingUnis] = useState(true);
   const [loadingClubs, setLoadingClubs] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const router = useRouter();
+const { user } = useUser();
+
+const handleMessageClub = async (clubId: number, clubName: string) => {
+  if (!user?.id) return;
+
+  const studentName =
+    user.fullName || user.username || user.primaryEmailAddress?.emailAddress || 'Student';
+
+  // Check if a conversation already exists for this club + student
+  const { data: existing, error: findErr } = await supabase
+    .from('conversations')
+    .select('id')
+    .eq('club_id', clubId)
+    .eq('student_id', user.id)
+    .maybeSingle();
+
+  if (findErr) {
+    Alert.alert('Error', findErr.message);
+    return;
+  }
+
+  let conversationId = existing?.id;
+
+  if (!conversationId) {
+    const { data: created, error: insertErr } = await supabase
+      .from('conversations')
+      .insert({
+        club_id: clubId,
+        student_id: user.id,
+        student_name: studentName,
+      })
+      .select('id')
+      .single();
+
+    if (insertErr) {
+      Alert.alert('Error', insertErr.message);
+      return;
+    }
+    conversationId = created.id;
+  }
+
+  router.push({
+    pathname: '/chat/[conversationId]',
+    params: {
+      conversationId: String(conversationId),
+      title: clubName,
+    },
+  });
+};
 
   // 1. Fetch universities
   useEffect(() => {
@@ -66,7 +90,7 @@ export default function ClubsScreen() {
         .from('universities')
         .select('id, name, avatar_url')
         .order('name');
-      console.log('UNIS:', data, error);
+      console.log('UNIS:', data, error); 
       if (error) setErrorMsg(error.message);
       else setUniversities(data ?? []);
       setLoadingUnis(false);
@@ -86,7 +110,8 @@ export default function ClubsScreen() {
       const { data, error } = await supabase
         .from('clubs')
         .select('id, name, description, avatar_url')
-        .eq('university_id', selectedUni.id);
+        .eq('university_id', selectedUni.id)
+        .eq('status', 'approved');
       console.log('CLUBS:', data, error);
       if (error) {
         setErrorMsg(error.message);
@@ -127,17 +152,6 @@ export default function ClubsScreen() {
     closeDropdown();
   };
 
-  // Follow / Unfollow (local for now)
-  const toggleFollow = (clubId: number) => {
-    setFollowedIds((prev) =>
-      prev.includes(clubId) ? prev.filter((id) => id !== clubId) : [...prev, clubId]
-    );
-  };
-
-  const handleMessageClub = (clubId: number, clubName: string) => {
-    // Later: navigate to the chat screen with this club
-    Alert.alert('Message', `Open a chat with ${clubName} (coming next!).`);
-  };
 
   return (
     <View className="flex-1 bg-[#FAF7F2] pt-16 px-5">

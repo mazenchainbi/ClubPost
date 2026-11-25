@@ -1,5 +1,6 @@
 import { createClient } from '@supabase/supabase-js';
 import { useAuth } from '@clerk/expo';
+import { useMemo, useRef } from 'react';
 
 const supabaseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!;
 const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_KEY!;
@@ -7,17 +8,15 @@ const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_KEY!;
 export const useSupabase = () => {
   const { getToken } = useAuth();
 
-  const supabase = createClient(supabaseUrl, supabaseKey, {
-    global: {
-      fetch: async (url, options = {}) => {
-        // This gets the Clerk token to authenticate with Supabase
-        const clerkToken = await getToken(); 
-        const headers = new Headers(options?.headers);
-        headers.set('Authorization', `Bearer ${clerkToken}`);
-        return fetch(url, { ...options, headers });
-      },
-    },
-  });
+  // Keep the latest getToken without recreating the client
+  const getTokenRef = useRef(getToken);
+  getTokenRef.current = getToken;
 
-  return supabase;
+  return useMemo(
+    () =>
+      createClient(supabaseUrl, supabaseKey, {
+        accessToken: async () => (await getTokenRef.current()) ?? null,
+      }),
+    []
+  );
 };
