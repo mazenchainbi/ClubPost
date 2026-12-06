@@ -16,6 +16,7 @@ import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
 import CoverImage from '../../../components/ui/CoverImage';
 import EmptyState from '../../../components/ui/EmptyState';
+import FadeIn from '../../../components/ui/FadeIn';
 import Icon from '../../../components/ui/Icon';
 import IconButton from '../../../components/ui/IconButton';
 import StatRow, { type Stat } from '../../../components/ui/StatRow';
@@ -223,7 +224,7 @@ export default function ClubDetailsScreen() {
               />
             </View>
 
-            <View style={{ paddingTop: 18 }}>
+            <FadeIn key={tab} duration={240} offset={6} style={{ paddingTop: 18 }}>
               {tab === 'about' ? (
                 <View>
                   <Text style={[t.heading, { marginBottom: 8 }]}>About This Club</Text>
@@ -252,7 +253,7 @@ export default function ClubDetailsScreen() {
                   )}
                 </View>
               )}
-            </View>
+            </FadeIn>
           </View>
 
           {/* Club logo overlapping cover and sheet */}

@@ -30,7 +30,13 @@ export default function TabsLayout() {
   return (
     <Tabs
       tabBar={(props) => <BottomBar {...props} />}
-      screenOptions={{ headerShown: false, tabBarHideOnKeyboard: true }}
+      screenOptions={{
+        headerShown: false,
+        tabBarHideOnKeyboard: true,
+        // Cross-fade between tabs, and keep the background solid so there is never a white flash
+        animation: 'fade',
+        sceneStyle: { backgroundColor: colors.bg },
+      }}
     >
       <Tabs.Screen name="index" options={{ title: 'Home' }} />
       <Tabs.Screen name="clubs" options={{ title: 'Clubs' }} />

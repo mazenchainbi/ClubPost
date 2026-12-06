@@ -1,16 +1,18 @@
 import { useCallback, useState, type ReactNode } from 'react';
-import { Alert, Linking, Pressable, ScrollView, Text, View } from 'react-native';
+import { Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth, useUser } from '@clerk/expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../../lib/supabase';
 import { useApp } from '../../../lib/app-context';
 import { SUPPORT_EMAIL } from '../../../lib/config';
-import { colors, shadows, type as t } from '../../../lib/theme';
+import { colors, radii, shadows, type as t } from '../../../lib/theme';
 import Avatar from '../../../components/Avatar';
 import Card from '../../../components/ui/Card';
+import FadeIn from '../../../components/ui/FadeIn';
 import GradientBox from '../../../components/ui/GradientBox';
 import Icon, { type IconName } from '../../../components/ui/Icon';
+import PressableScale from '../../../components/ui/PressableScale';
 import StatRow, { type Stat } from '../../../components/ui/StatRow';
 
 function MenuRow({
@@ -28,32 +30,61 @@ function MenuRow({
 }) {
   const fg = danger ? colors.danger : colors.primary;
   return (
-    <Pressable
+    <PressableScale
       onPress={onPress}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [
+      scaleTo={0.985}
+      style={[
         {
-          flexDirection: 'row',
-          alignItems: 'center',
-          backgroundColor: pressed ? colors.tint : colors.surface,
+          backgroundColor: colors.surface,
           borderRadius: 18,
           borderWidth: 1,
-          borderColor: colors.border,
-          paddingHorizontal: 16,
-          paddingVertical: 15,
-          marginBottom: 10,
+          borderColor: danger ? '#F7D4D6' : colors.border,
+          marginBottom: 12,
         },
         shadows.card,
       ]}
+      contentStyle={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingHorizontal: 16,
+        paddingVertical: 15,
+        borderRadius: 17,
+        backgroundColor: pressed ? (danger ? colors.dangerBg : colors.tint) : 'transparent',
+      })}
     >
-      <View style={{ width: 28, alignItems: 'center', marginRight: 12 }}>
-        <Icon name={icon} size={22} color={fg} />
+      <View
+        style={{
+          width: 36,
+          height: 36,
+          borderRadius: 12,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginRight: 14,
+          backgroundColor: danger ? colors.dangerBg : colors.tint,
+        }}
+      >
+        <Icon name={icon} size={20} color={fg} />
       </View>
       <Text style={{ flex: 1, fontSize: 16, fontWeight: '600', color: danger ? colors.danger : colors.navy }}>{label}</Text>
       {right}
-      <Icon name="chevron-right" size={20} color={colors.mutedLight} />
-    </Pressable>
+      {!danger && <Icon name="chevron-right" size={20} color={colors.mutedLight} />}
+    </PressableScale>
+  );
+}
+
+function StatusPill({ status }: { status: 'pending' | 'approved' | 'rejected' }) {
+  const cfg =
+    status === 'approved'
+      ? { label: 'Verified', fg: colors.success, bg: colors.successBg }
+      : status === 'pending'
+        ? { label: 'Under review', fg: colors.warningText, bg: colors.warningBg }
+        : { label: 'Rejected', fg: colors.danger, bg: colors.dangerBg };
+  return (
+    <View style={{ alignSelf: 'flex-start', backgroundColor: cfg.bg, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 3, marginTop: 5 }}>
+      <Text style={{ color: cfg.fg, fontSize: 12, fontWeight: '700' }}>{cfg.label}</Text>
+    </View>
   );
 }
 
@@ -82,8 +113,11 @@ export default function ProfileScreen() {
   const name = user?.fullName || user?.username || user?.primaryEmailAddress?.emailAddress || 'Student';
   const subtitle = role === 'club' ? 'Club representative' : 'Student';
 
-  const stats: Stat[] = [{ value: followedIds.length, label: 'Following' }];
-  if (likesGiven !== null) stats.push({ value: likesGiven, label: 'Likes' });
+  // Both stats are always shown (a dash while loading) so the card never changes size when the number arrives
+  const stats: Stat[] = [
+    { value: followedIds.length, label: 'Following' },
+    { value: likesGiven ?? '–', label: 'Likes' },
+  ];
 
   const confirmLogout = () => {
     Alert.alert('Log out', 'Are you sure you want to log out?', [
@@ -100,45 +134,53 @@ export default function ProfileScreen() {
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg }}>
-      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 32 }}>
+      <ScrollView showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 40 }}>
         {/* Soft header wash */}
-        <View style={{ alignItems: 'center', paddingTop: insets.top + 28, paddingBottom: 22, paddingHorizontal: 20 }}>
+        <View style={{ alignItems: 'center', paddingTop: insets.top + 28, paddingBottom: 26, paddingHorizontal: 20 }}>
           <GradientBox
             stops={[
               { offset: 0, color: '#DCE8FF' },
               { offset: 1, color: colors.bg },
             ]}
           />
-          <View style={[{ borderRadius: 60, backgroundColor: colors.surface, padding: 4 }, shadows.card]}>
-            <Avatar url={user?.imageUrl} name={name} size={104} kind="user" />
-          </View>
-          <Text style={[t.heading, { fontSize: 22, marginTop: 14 }]} numberOfLines={1}>
-            {name}
-          </Text>
-          <Text style={[t.subtitle, { marginTop: 2 }]}>{subtitle}</Text>
+          <FadeIn style={{ alignItems: 'center', alignSelf: 'stretch' }}>
+            <View style={[{ borderRadius: 60, backgroundColor: colors.surface, padding: 4 }, shadows.card]}>
+              <Avatar url={user?.imageUrl} name={name} size={104} kind="user" />
+            </View>
+            <Text style={[t.heading, { fontSize: 22, marginTop: 14, textAlign: 'center' }]} numberOfLines={1}>
+              {name}
+            </Text>
+            <Text style={[t.subtitle, { marginTop: 2 }]}>{subtitle}</Text>
+          </FadeIn>
         </View>
 
         <View style={{ paddingHorizontal: 20 }}>
-          <StatRow stats={stats} />
+          <FadeIn delay={80}>
+            <StatRow stats={stats} />
+          </FadeIn>
 
           {myClub && (
-            <Card onPress={() => router.push({ pathname: '/club/[id]', params: { id: String(myClub.id) } })} style={{ marginTop: 14 }}>
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <Avatar url={myClub.avatar_url} name={myClub.name} size={46} shape="rounded" />
-                <View style={{ flex: 1, marginLeft: 12 }}>
-                  <Text style={{ fontWeight: '700', fontSize: 16, color: colors.navy }} numberOfLines={1}>
-                    {myClub.name}
-                  </Text>
-                  <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>
-                    Your club · {myClub.status === 'approved' ? 'Verified' : myClub.status === 'pending' ? 'Under review' : 'Rejected'}
-                  </Text>
+            <FadeIn delay={140}>
+              <Card
+                onPress={() => router.push({ pathname: '/club/[id]', params: { id: String(myClub.id) } })}
+                style={{ marginTop: 16 }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Avatar url={myClub.avatar_url} name={myClub.name} size={48} shape="rounded" />
+                  <View style={{ flex: 1, marginLeft: 12 }}>
+                    <Text style={{ fontWeight: '700', fontSize: 16, color: colors.navy }} numberOfLines={1}>
+                      {myClub.name}
+                    </Text>
+                    <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>Your club</Text>
+                    <StatusPill status={myClub.status} />
+                  </View>
+                  <Icon name="chevron-right" size={20} color={colors.mutedLight} />
                 </View>
-                <Icon name="chevron-right" size={20} color={colors.mutedLight} />
-              </View>
-            </Card>
+              </Card>
+            </FadeIn>
           )}
 
-          <View style={{ marginTop: 18 }}>
+          <FadeIn delay={200} style={{ marginTop: 22 }}>
             <MenuRow icon="users" label="My Clubs" onPress={() => router.push('/my-clubs')} />
             <MenuRow icon="settings" label="Settings" onPress={() => router.push('/account')} />
             {!!SUPPORT_EMAIL && (
@@ -148,8 +190,9 @@ export default function ProfileScreen() {
                 onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => Alert.alert('Error', 'Could not open your mail app.'))}
               />
             )}
+            <View style={{ height: 6 }} />
             <MenuRow icon="log-out" label="Log Out" danger onPress={confirmLogout} />
-          </View>
+          </FadeIn>
         </View>
       </ScrollView>
     </View>

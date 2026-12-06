@@ -1,5 +1,5 @@
-import { useState, useEffect, useMemo } from 'react';
-import { View, Text, FlatList, Pressable, Modal, ActivityIndicator } from 'react-native';
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSupabase } from '../../../lib/supabase';
 import { useApp } from '../../../lib/app-context';
@@ -8,14 +8,17 @@ import { useFollowerCounts } from '../../../lib/use-follower-counts';
 import { colors, radii, shadows } from '../../../lib/theme';
 import Avatar from '../../../components/Avatar';
 import ClubListItem from '../../../components/ClubListItem';
+import UniversityPicker, { type University } from '../../../components/UniversityPicker';
 import Screen from '../../../components/ui/Screen';
 import ScreenHeader from '../../../components/ui/ScreenHeader';
 import SearchInput from '../../../components/ui/SearchInput';
 import Banner from '../../../components/ui/Banner';
 import EmptyState from '../../../components/ui/EmptyState';
+import FadeIn from '../../../components/ui/FadeIn';
 import Icon from '../../../components/ui/Icon';
+import PressableScale from '../../../components/ui/PressableScale';
+import { ClubRowSkeleton } from '../../../components/ui/Skeleton';
 
-type University = { id: number; name: string; avatar_url: string | null };
 type Club = { id: number; name: string; description: string | null; avatar_url: string | null };
 
 export default function ClubsScreen() {
@@ -27,110 +30,124 @@ export default function ClubsScreen() {
   const [universities, setUniversities] = useState<University[]>([]);
   const [clubs, setClubs] = useState<Club[]>([]);
   const [selectedUni, setSelectedUni] = useState<University | null>(null);
-  const [dropdownOpen, setDropdownOpen] = useState(false);
-  const [uniSearch, setUniSearch] = useState('');
+  const [pickerOpen, setPickerOpen] = useState(false);
   const [clubSearch, setClubSearch] = useState('');
   const [loadingUnis, setLoadingUnis] = useState(true);
   const [loadingClubs, setLoadingClubs] = useState(false);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [unisError, setUnisError] = useState<string | null>(null);
+  const [clubsError, setClubsError] = useState<string | null>(null);
 
-  // 1. Fetch universities
+  // 1. Universities (retry-able, so a failed load never leaves the selector dead)
+  const loadUniversities = useCallback(async () => {
+    setLoadingUnis(true);
+    setUnisError(null);
+    const { data, error } = await supabase.from('universities').select('id, name, avatar_url').order('name');
+    if (error) setUnisError(error.message);
+    else setUniversities((data ?? []) as University[]);
+    setLoadingUnis(false);
+  }, [supabase]);
+
   useEffect(() => {
-    const fetchUnis = async () => {
-      setLoadingUnis(true);
-      const { data, error } = await supabase
-        .from('universities')
-        .select('id, name, avatar_url')
-        .order('name');
-      if (error) setErrorMsg(error.message);
-      else setUniversities(data ?? []);
-      setLoadingUnis(false);
-    };
-    fetchUnis();
-  }, []);
+    loadUniversities();
+  }, [loadUniversities]);
 
-  // 2. Fetch clubs of the selected university
+  // 2. Clubs of the selected university
   useEffect(() => {
     if (!selectedUni) {
       setClubs([]);
       return;
     }
-    const fetchClubs = async () => {
+    let active = true;
+    (async () => {
       setLoadingClubs(true);
-      setErrorMsg(null);
+      setClubsError(null);
       const { data, error } = await supabase
         .from('clubs')
         .select('id, name, description, avatar_url')
         .eq('university_id', selectedUni.id)
-        .eq('status', 'approved');
+        .eq('status', 'approved')
+        .order('name');
+      if (!active) return;
       if (error) {
-        setErrorMsg(error.message);
+        setClubsError(error.message);
         setClubs([]);
       } else {
-        setClubs(data ?? []);
+        setClubs((data ?? []) as Club[]);
       }
       setLoadingClubs(false);
+    })();
+    return () => {
+      active = false;
     };
-    fetchClubs();
-  }, [selectedUni]);
+  }, [selectedUni, supabase]);
 
   const followerCounts = useFollowerCounts(clubs.map((c) => c.id));
-
-  // Search filters (case-insensitive)
-  const filteredUnis = useMemo(() => {
-    const q = uniSearch.trim().toLowerCase();
-    return q ? universities.filter((u) => u.name.toLowerCase().includes(q)) : universities;
-  }, [universities, uniSearch]);
 
   const filteredClubs = useMemo(() => {
     const q = clubSearch.trim().toLowerCase();
     return q
-      ? clubs.filter(
-          (c) =>
-            c.name.toLowerCase().includes(q) ||
-            (c.description ?? '').toLowerCase().includes(q)
-        )
+      ? clubs.filter((c) => c.name.toLowerCase().includes(q) || (c.description ?? '').toLowerCase().includes(q))
       : clubs;
   }, [clubs, clubSearch]);
 
-  const closeDropdown = () => {
-    setDropdownOpen(false);
-    setUniSearch('');
+  const openPicker = () => {
+    if (unisError) {
+      loadUniversities();
+      return;
+    }
+    setPickerOpen(true);
   };
 
-  const handlePickUniversity = (uni: University) => {
-    setSelectedUni(uni);
-    setClubSearch('');
-    closeDropdown();
+  const handlePick = (uni: University) => {
+    setPickerOpen(false);
+    if (uni.id !== selectedUni?.id) {
+      setSelectedUni(uni);
+      setClubSearch('');
+    }
   };
+
+  const selectorLabel = unisError
+    ? 'Could not load universities – tap to retry'
+    : selectedUni
+      ? selectedUni.name
+      : 'Select a university';
 
   return (
     <Screen>
       <ScreenHeader title="Discover Clubs" subtitle="Pick a university to see its clubs" />
 
       {/* ---------- University selector ---------- */}
-      <Pressable
-        onPress={() => setDropdownOpen(true)}
+      <PressableScale
+        onPress={openPicker}
         disabled={loadingUnis}
         accessibilityRole="button"
         accessibilityLabel="Select a university"
-        style={({ pressed }) => [
+        scaleTo={0.985}
+        style={[
           {
-            flexDirection: 'row',
-            alignItems: 'center',
-            backgroundColor: pressed ? colors.tint : colors.surface,
+            backgroundColor: colors.surface,
             borderWidth: 1,
             borderColor: colors.border,
             borderRadius: radii.lg,
-            paddingHorizontal: 16,
-            paddingVertical: 12,
-            marginBottom: 14,
+            marginBottom: 16,
           },
           shadows.card,
         ]}
+        contentStyle={({ pressed }) => ({
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingHorizontal: 16,
+          paddingVertical: 12,
+          minHeight: 60,
+          borderRadius: radii.lg - 1,
+          backgroundColor: pressed ? colors.tint : 'transparent',
+        })}
       >
         {loadingUnis ? (
-          <ActivityIndicator color={colors.primary} />
+          <>
+            <ActivityIndicator color={colors.primary} style={{ marginRight: 12 }} />
+            <Text style={{ flex: 1, fontSize: 16, color: colors.muted }}>Loading universities…</Text>
+          </>
         ) : (
           <>
             <View style={{ marginRight: 12 }}>
@@ -141,104 +158,83 @@ export default function ClubsScreen() {
               )}
             </View>
             <Text
-              style={{ flex: 1, fontSize: 16, fontWeight: selectedUni ? '700' : '500', color: selectedUni ? colors.navy : colors.muted, paddingVertical: 4 }}
+              style={{
+                flex: 1,
+                fontSize: 16,
+                fontWeight: selectedUni ? '700' : '500',
+                color: unisError ? colors.danger : selectedUni ? colors.navy : colors.muted,
+              }}
               numberOfLines={1}
             >
-              {selectedUni ? selectedUni.name : 'Select a university'}
+              {selectorLabel}
             </Text>
+            <Icon name="chevron-down" size={20} color={colors.navy} />
           </>
         )}
-        <Icon name="chevron-down" size={20} color={colors.navy} />
-      </Pressable>
+      </PressableScale>
 
-      {/* ---------- University picker dialog with search ---------- */}
-      <Modal visible={dropdownOpen} transparent animationType="fade" onRequestClose={closeDropdown}>
-        <Pressable style={{ flex: 1, backgroundColor: 'rgba(20,43,89,0.45)', justifyContent: 'flex-start', paddingTop: 96, paddingHorizontal: 24 }} onPress={closeDropdown}>
-          <Pressable
-            style={{ backgroundColor: colors.surface, borderRadius: radii.xl, paddingTop: 16, paddingBottom: 8, maxHeight: '65%' }}
-            onPress={() => {}}
-          >
-            <View style={{ marginHorizontal: 16, marginBottom: 8 }}>
-              <SearchInput value={uniSearch} onChangeText={setUniSearch} placeholder="Search university..." autoFocus flat />
-            </View>
+      <UniversityPicker
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        universities={universities}
+        selectedId={selectedUni?.id}
+        onSelect={handlePick}
+      />
 
-            <FlatList
-              data={filteredUnis}
-              keyExtractor={(item) => item.id.toString()}
-              keyboardShouldPersistTaps="handled"
-              ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: colors.border, marginHorizontal: 16 }} />}
-              renderItem={({ item }) => {
-                const isSelected = selectedUni?.id === item.id;
-                return (
-                  <Pressable
-                    onPress={() => handlePickUniversity(item)}
-                    style={({ pressed }) => ({
-                      flexDirection: 'row',
-                      alignItems: 'center',
-                      paddingHorizontal: 20,
-                      paddingVertical: 12,
-                      backgroundColor: pressed ? colors.tint : 'transparent',
-                    })}
-                  >
-                    <View style={{ marginRight: 12 }}>
-                      <Avatar url={item.avatar_url} name={item.name} size={40} shape="rounded" kind="university" />
-                    </View>
-                    <Text style={{ flex: 1, fontSize: 16, color: isSelected ? colors.primary : colors.navy, fontWeight: isSelected ? '700' : '500' }}>
-                      {item.name}
-                    </Text>
-                    {isSelected && <Icon name="check" size={20} color={colors.primary} />}
-                  </Pressable>
-                );
-              }}
-              ListEmptyComponent={
-                <Text style={{ textAlign: 'center', color: colors.muted, paddingVertical: 24 }}>No university matches your search.</Text>
-              }
-            />
-          </Pressable>
-        </Pressable>
-      </Modal>
-
-      {errorMsg && <Banner>{errorMsg}</Banner>}
+      {unisError && <Banner>{unisError}</Banner>}
+      {clubsError && <Banner>{clubsError}</Banner>}
 
       {/* ---------- Clubs ---------- */}
-      {loadingClubs ? (
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
-      ) : selectedUni ? (
-        <>
-          <View style={{ marginBottom: 14 }}>
-            <SearchInput value={clubSearch} onChangeText={setClubSearch} placeholder="Search clubs..." />
-          </View>
+      {!selectedUni ? (
+        <FadeIn style={{ flex: 1, justifyContent: 'center', marginBottom: 60 }}>
+          <EmptyState
+            icon="university"
+            title="Pick a university"
+            message="Select a university to discover its clubs."
+            actionLabel="Choose university"
+            onAction={openPicker}
+          />
+        </FadeIn>
+      ) : (
+        <View style={{ flex: 1 }}>
+          <FadeIn style={{ marginBottom: 14 }}>
+            <SearchInput value={clubSearch} onChangeText={setClubSearch} placeholder="Search clubs…" />
+          </FadeIn>
 
           <FlatList
-            data={filteredClubs}
+            data={loadingClubs ? [] : filteredClubs}
             keyExtractor={(item) => item.id.toString()}
             showsVerticalScrollIndicator={false}
             keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{ paddingBottom: 24 }}
-            renderItem={({ item }) => (
-              <ClubListItem
-                club={item}
-                isFollowing={followedIds.includes(item.id)}
-                isOwn={myClub?.id === item.id}
-                followers={followerCounts ? followerCounts[item.id] ?? 0 : null}
-                onPress={() => router.push({ pathname: '/club/[id]', params: { id: String(item.id) } })}
-                onToggleFollow={() => toggleFollow(item.id)}
-                onMessage={myClub?.id === item.id ? undefined : () => startChat(item.id, item.name)}
-              />
+            contentContainerStyle={{ paddingTop: 2, paddingBottom: 28 }}
+            renderItem={({ item, index }) => (
+              <FadeIn delay={index < 8 ? index * 45 : 0} offset={index < 8 ? 10 : 0}>
+                <ClubListItem
+                  club={item}
+                  isFollowing={followedIds.includes(item.id)}
+                  isOwn={myClub?.id === item.id}
+                  followers={followerCounts ? followerCounts[item.id] ?? 0 : null}
+                  onPress={() => router.push({ pathname: '/club/[id]', params: { id: String(item.id) } })}
+                  onToggleFollow={() => toggleFollow(item.id)}
+                  onMessage={myClub?.id === item.id ? undefined : () => startChat(item.id, item.name)}
+                />
+              </FadeIn>
             )}
             ListEmptyComponent={
-              !errorMsg ? (
+              loadingClubs ? (
+                <View>
+                  <ClubRowSkeleton />
+                  <ClubRowSkeleton />
+                  <ClubRowSkeleton />
+                </View>
+              ) : !clubsError ? (
                 <EmptyState
                   icon="search"
                   message={clubSearch ? 'No club matches your search.' : 'No clubs found for this university yet.'}
                 />
-              ) : undefined
+              ) : null
             }
           />
-        </>
-      ) : (
-        <View style={{ flex: 1, justifyContent: 'center', marginBottom: 60 }}>
-          <EmptyState icon="university" title="Pick a university" message="Select a university to discover its clubs." />
         </View>
       )}
     </Screen>

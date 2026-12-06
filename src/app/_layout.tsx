@@ -1,7 +1,7 @@
 import { ClerkProvider } from '@clerk/expo'
 import { tokenCache } from '@clerk/expo/token-cache'
 import { Stack } from 'expo-router'
-import { StatusBar } from 'react-native'
+import { Platform, StatusBar } from 'react-native'
 import "../../global.css"
 import { AppProvider } from '../../lib/app-context'
 import { colors } from '../../lib/theme'
@@ -17,8 +17,21 @@ export default function RootLayout() {
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
       <AppProvider>
         <StatusBar barStyle="dark-content" />
-        <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
-          <Stack.Screen name="create-post" options={{ presentation: 'modal' }} />
+        <Stack
+          screenOptions={{
+            headerShown: false,
+            contentStyle: { backgroundColor: colors.bg },
+            // iOS keeps its native push + swipe-back; Android gets a matching slide instead of a fade-up.
+            animation: Platform.OS === 'android' ? 'slide_from_right' : 'default',
+            gestureEnabled: true,
+          }}
+        >
+          {/* App-level switches (sign in/out, onboarding) cross-fade instead of sliding */}
+          <Stack.Screen name="(tabs)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="(auth)" options={{ animation: 'fade' }} />
+          <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
+          <Stack.Screen name="create-club" options={{ animation: 'fade' }} />
+          <Stack.Screen name="create-post" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="chat/[conversationId]" />
           <Stack.Screen name="club/[id]" />
           <Stack.Screen name="my-clubs" />
@@ -27,6 +40,7 @@ export default function RootLayout() {
             options={{
               headerShown: true,
               title: 'Account',
+              headerBackTitle: '',
               headerTintColor: colors.primary,
               headerShadowVisible: false,
               headerStyle: { backgroundColor: colors.bg },

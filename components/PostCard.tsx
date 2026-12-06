@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import { Animated, Pressable, Share, Text, View } from 'react-native';
+import { Animated, Easing, Pressable, Share, Text, View } from 'react-native';
 import Avatar from './Avatar';
 import AppImage from './ui/AppImage';
 import Icon from './ui/Icon';
@@ -7,6 +7,10 @@ import Card from './ui/Card';
 import { colors } from '../lib/theme';
 import { timeAgo } from '../lib/time';
 import type { Post } from '../lib/use-posts';
+
+// Posts that already played their entrance animation. A list that recycles rows while scrolling
+// must not replay it (that looked like flicker).
+const animatedPostIds = new Set<number>();
 
 function AnimatedLikeButton({
   liked,
@@ -48,7 +52,7 @@ function AnimatedLikeButton({
       hitSlop={10}
       accessibilityRole="button"
       accessibilityLabel={liked ? 'Unlike post' : 'Like post'}
-      style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 4, paddingRight: 16 }}
+      style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingRight: 16 }}
     >
       <Animated.View style={{ transform: [{ scale }], marginRight: 6 }}>
         <Icon name="heart" size={22} color={liked ? colors.like : colors.muted} filled={liked} />
@@ -83,14 +87,23 @@ export default function PostCard({
   onToggleLike: (postId: number) => void;
   onClubPress?: (clubId: number) => void;
 }) {
-  const entrance = useRef(new Animated.Value(0)).current;
+  // Only the first few, never-seen posts animate in
+  const shouldAnimate = useRef(index < 6 && !animatedPostIds.has(item.id)).current;
+  const entrance = useRef(new Animated.Value(shouldAnimate ? 0 : 1)).current;
 
   useEffect(() => {
-    const delay = Math.min(index * 55, 275);
-    Animated.timing(entrance, { toValue: 1, duration: 280, delay, useNativeDriver: true }).start();
-  }, [entrance, index]);
+    if (!shouldAnimate) return;
+    animatedPostIds.add(item.id);
+    Animated.timing(entrance, {
+      toValue: 1,
+      duration: 320,
+      delay: index * 60,
+      easing: Easing.out(Easing.cubic),
+      useNativeDriver: true,
+    }).start();
+  }, [entrance, index, item.id, shouldAnimate]);
 
-  const translateY = entrance.interpolate({ inputRange: [0, 1], outputRange: [14, 0] });
+  const translateY = entrance.interpolate({ inputRange: [0, 1], outputRange: [16, 0] });
 
   const share = () => {
     const clubName = item.club?.name ?? 'ClubPost';
@@ -114,11 +127,11 @@ export default function PostCard({
   );
 
   return (
-    <Animated.View style={{ opacity: entrance, transform: [{ translateY }], marginBottom: 16 }}>
+    <Animated.View style={{ opacity: entrance, transform: [{ translateY }], marginBottom: 18 }}>
       <Card padding={16}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 12 }}>
           {onClubPress ? (
-            <Pressable onPress={() => onClubPress(item.club_id)} style={{ flex: 1 }}>
+            <Pressable onPress={() => onClubPress(item.club_id)} style={{ flex: 1 }} accessibilityRole="button">
               {Header}
             </Pressable>
           ) : (
@@ -126,11 +139,9 @@ export default function PostCard({
           )}
         </View>
 
-        {/* Post image: optional – hidden when missing or failed to load */}
+        {/* Post image: optional – hidden (with its spacing) when missing or failed to load */}
         {item.image_url ? (
-          <View style={{ marginBottom: 12 }}>
-            <AppImage source={item.image_url} height={288} radius={16} hideWhenMissing />
-          </View>
+          <AppImage source={item.image_url} height={288} radius={16} hideWhenMissing style={{ marginBottom: 12 }} />
         ) : null}
 
         {item.content ? (
@@ -144,7 +155,7 @@ export default function PostCard({
             disabled={!currentUserId || isLiking}
             onPress={() => onToggleLike(item.id)}
           />
-          <Pressable onPress={share} hitSlop={10} accessibilityRole="button" accessibilityLabel="Share post" style={{ padding: 4 }}>
+          <Pressable onPress={share} hitSlop={10} accessibilityRole="button" accessibilityLabel="Share post" style={{ padding: 6 }}>
             <Icon name="share" size={21} color={colors.muted} />
           </Pressable>
         </View>

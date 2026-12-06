@@ -1,17 +1,18 @@
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { FlatList, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSupabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
 import { useStartChat } from '../../lib/use-start-chat';
 import { useFollowerCounts } from '../../lib/use-follower-counts';
-import { colors } from '../../lib/theme';
 import ClubListItem, { type ClubSummary } from '../../components/ClubListItem';
 import Screen from '../../components/ui/Screen';
 import ScreenHeader from '../../components/ui/ScreenHeader';
 import IconButton from '../../components/ui/IconButton';
 import EmptyState from '../../components/ui/EmptyState';
 import Banner from '../../components/ui/Banner';
+import FadeIn from '../../components/ui/FadeIn';
+import { ClubRowSkeleton } from '../../components/ui/Skeleton';
 
 // Clubs I follow (plus my own club, if I represent one).
 export default function MyClubsScreen() {
@@ -73,14 +74,19 @@ export default function MyClubsScreen() {
       {errorMsg && <Banner>{errorMsg}</Banner>}
 
       {loading ? (
-        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
+        <View style={{ paddingTop: 4 }}>
+          <ClubRowSkeleton />
+          <ClubRowSkeleton />
+          <ClubRowSkeleton />
+        </View>
       ) : (
         <FlatList
           data={clubs}
           keyExtractor={(item) => item.id.toString()}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 32 }}
-          renderItem={({ item }) => (
+          contentContainerStyle={{ paddingTop: 4, paddingBottom: 32 }}
+          renderItem={({ item, index }) => (
+            <FadeIn delay={index < 8 ? index * 45 : 0} offset={index < 8 ? 10 : 0}>
             <ClubListItem
               club={item}
               isFollowing={followedIds.includes(item.id)}
@@ -90,6 +96,7 @@ export default function MyClubsScreen() {
               onToggleFollow={() => toggleFollow(item.id)}
               onMessage={myClub?.id === item.id ? undefined : () => startChat(item.id, item.name)}
             />
+            </FadeIn>
           )}
           ListEmptyComponent={
             <EmptyState
@@ -97,7 +104,7 @@ export default function MyClubsScreen() {
               title="No clubs yet"
               message="Follow clubs to see them here."
               actionLabel="Discover clubs"
-              onAction={() => router.push('/clubs')}
+              onAction={() => router.navigate('/clubs')}
             />
           }
         />

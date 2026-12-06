@@ -1,7 +1,77 @@
 import { useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApp, Role } from '../../lib/app-context';
+import { colors, radii, shadows, type as t } from '../../lib/theme';
+import Banner from '../../components/ui/Banner';
+import FadeIn from '../../components/ui/FadeIn';
+import Icon from '../../components/ui/Icon';
+import PressableScale from '../../components/ui/PressableScale';
+import Screen from '../../components/ui/Screen';
+
+// Defined outside the screen so it is not re-created (and re-mounted) on every state change.
+function RoleOption({
+  emoji,
+  title,
+  subtitle,
+  busy,
+  disabled,
+  onPress,
+}: {
+  emoji: string;
+  title: string;
+  subtitle: string;
+  busy: boolean;
+  disabled: boolean;
+  onPress: () => void;
+}) {
+  return (
+    <PressableScale
+      onPress={onPress}
+      disabled={disabled}
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      scaleTo={0.98}
+      style={[
+        {
+          backgroundColor: colors.surface,
+          borderWidth: 1,
+          borderColor: colors.border,
+          borderRadius: radii.xl - 4,
+          marginBottom: 16,
+          opacity: disabled && !busy ? 0.55 : 1,
+        },
+        shadows.card,
+      ]}
+      contentStyle={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        padding: 20,
+        borderRadius: radii.xl - 5,
+        backgroundColor: pressed ? colors.tint : 'transparent',
+      })}
+    >
+      <View
+        style={{
+          width: 60,
+          height: 60,
+          borderRadius: 18,
+          backgroundColor: colors.tint,
+          alignItems: 'center',
+          justifyContent: 'center',
+          marginRight: 16,
+        }}
+      >
+        <Text style={{ fontSize: 30 }}>{emoji}</Text>
+      </View>
+      <View style={{ flex: 1 }}>
+        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.navy }}>{title}</Text>
+        <Text style={{ color: colors.muted, marginTop: 4, lineHeight: 20, fontSize: 14 }}>{subtitle}</Text>
+      </View>
+      {busy ? <ActivityIndicator color={colors.primary} /> : <Icon name="chevron-right" size={20} color={colors.mutedLight} />}
+    </PressableScale>
+  );
+}
 
 export default function OnboardingScreen() {
   const router = useRouter();
@@ -21,56 +91,37 @@ export default function OnboardingScreen() {
     router.replace(role === 'club' ? '/create-club' : '/(tabs)');
   };
 
-  const Option = ({
-    role,
-    emoji,
-    title,
-    subtitle,
-  }: {
-    role: Role;
-    emoji: string;
-    title: string;
-    subtitle: string;
-  }) => (
-    <Pressable
-      onPress={() => pick(role)}
-      disabled={saving !== null}
-      className="bg-white border border-[#E4EBF7] rounded-3xl p-6 mb-4 active:bg-[#EAF1FF]"
-    >
-      <View className="flex-row items-center">
-        <Text className="text-4xl mr-4">{emoji}</Text>
-        <View className="flex-1">
-          <Text className="text-xl font-bold text-[#142B59]">{title}</Text>
-          <Text className="text-[#667799] mt-1 leading-5">{subtitle}</Text>
-        </View>
-        {saving === role && <ActivityIndicator color="#1769F5" />}
-      </View>
-    </Pressable>
-  );
-
   return (
-    <View className="flex-1 bg-[#F6F9FF] pt-24 px-5">
-      <Text className="text-3xl font-bold text-[#142B59]">Welcome 👋</Text>
-      <Text className="text-[#667799] text-base mt-1 mb-8">How will you use the app?</Text>
+    <Screen>
+      <View style={{ flex: 1, paddingTop: 48 }}>
+        <FadeIn>
+          <Text style={t.title}>Welcome 👋</Text>
+          <Text style={[t.subtitle, { fontSize: 16, marginTop: 4, marginBottom: 32 }]}>How will you use the app?</Text>
+        </FadeIn>
 
-      <Option
-        role="user"
-        emoji="🎓"
-        title="I'm a student"
-        subtitle="Discover clubs, follow them and see their posts."
-      />
-      <Option
-        role="club"
-        emoji="🏛️"
-        title="I represent a club"
-        subtitle="Register your club (we verify it) and post to your followers."
-      />
+        <FadeIn delay={90}>
+          <RoleOption
+            emoji="🎓"
+            title="I'm a student"
+            subtitle="Discover clubs, follow them and see their posts."
+            busy={saving === 'user'}
+            disabled={saving !== null}
+            onPress={() => pick('user')}
+          />
+        </FadeIn>
+        <FadeIn delay={170}>
+          <RoleOption
+            emoji="🏛️"
+            title="I represent a club"
+            subtitle="Register your club (we verify it) and post to your followers."
+            busy={saving === 'club'}
+            disabled={saving !== null}
+            onPress={() => pick('club')}
+          />
+        </FadeIn>
 
-      {error && (
-        <View className="bg-red-50 border border-red-200 rounded-2xl p-4">
-          <Text className="text-red-600 text-sm">{error}</Text>
-        </View>
-      )}
-    </View>
+        {error && <Banner>{error}</Banner>}
+      </View>
+    </Screen>
   );
 }

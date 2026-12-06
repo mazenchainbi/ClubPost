@@ -1,8 +1,9 @@
 import type { ReactNode } from 'react';
-import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
+import { View, type StyleProp, type ViewStyle } from 'react-native';
+import PressableScale from './PressableScale';
 import { colors, radii, shadows } from '../../lib/theme';
 
-// White rounded card with subtle border + soft shadow. Pressable when onPress is given.
+// White rounded card with subtle border + soft shadow. Pressable (with a smooth press) when onPress is given.
 export default function Card({
   children,
   onPress,
@@ -19,15 +20,24 @@ export default function Card({
     borderRadius: radii.lg,
     borderWidth: 1,
     borderColor: colors.border,
-    padding,
     ...shadows.card,
   };
+
   if (onPress) {
     return (
-      <Pressable onPress={onPress} style={({ pressed }) => [base, pressed ? { backgroundColor: colors.tint } : null, style]}>
+      <PressableScale
+        onPress={onPress}
+        scaleTo={0.985}
+        style={[base, style]}
+        contentStyle={({ pressed }) => ({
+          padding,
+          borderRadius: radii.lg - 1,
+          backgroundColor: pressed ? colors.tint : 'transparent',
+        })}
+      >
         {children}
-      </Pressable>
+      </PressableScale>
     );
   }
-  return <View style={[base, style]}>{children}</View>;
+  return <View style={[base, { padding }, style]}>{children}</View>;
 }

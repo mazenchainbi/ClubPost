@@ -1,42 +1,37 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
-import {
-  ActivityIndicator,
-  FlatList,
-  Keyboard,
-  KeyboardAvoidingView,
-  Modal,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/expo';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
+import { useKeyboard } from '../../lib/use-keyboard';
+import { colors, radii, shadows, type as t } from '../../lib/theme';
 import Avatar from '../../components/Avatar';
+import UniversityPicker, { type University } from '../../components/UniversityPicker';
+import Banner from '../../components/ui/Banner';
+import Button from '../../components/ui/Button';
+import FadeIn from '../../components/ui/FadeIn';
+import Icon from '../../components/ui/Icon';
+import PressableScale from '../../components/ui/PressableScale';
+import TextField from '../../components/ui/TextField';
 
-type University = { id: number; name: string; avatar_url: string | null };
 type Result = { status: 'approved' | 'pending' | 'rejected' | 'duplicate' | 'invalid'; message: string };
-
-const inputClass =
-  'bg-white border border-[#E4EBF7] rounded-2xl px-4 py-3 text-base text-[#142B59] mb-4';
 
 export default function CreateClubScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const supabase = useSupabase();
   const { getToken } = useAuth();
   const { refresh, chooseRole, myClub } = useApp();
+  const keyboard = useKeyboard();
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
-  const [keyboardHeight, setKeyboardHeight] = useState(0);
 
   const [universities, setUniversities] = useState<University[]>([]);
+  const [loadingUnis, setLoadingUnis] = useState(true);
   const [selectedUni, setSelectedUni] = useState<University | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
-  const [uniSearch, setUniSearch] = useState('');
 
   const [name, setName] = useState('');
   const [description, setDescription] = useState('');
@@ -52,25 +47,12 @@ export default function CreateClubScreen() {
       .from('universities')
       .select('id, name, avatar_url')
       .order('name')
-      .then(({ data }) => setUniversities(data ?? []));
+      .then(({ data }) => {
+        setUniversities((data ?? []) as University[]);
+        setLoadingUnis(false);
+      });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
-
-  // Track the keyboard height so the form can always scroll above it
-  useEffect(() => {
-    const showEvt = Platform.OS === 'ios' ? 'keyboardWillShow' : 'keyboardDidShow';
-    const hideEvt = Platform.OS === 'ios' ? 'keyboardWillHide' : 'keyboardDidHide';
-    const show = Keyboard.addListener(showEvt, (e) => setKeyboardHeight(e.endCoordinates.height));
-    const hide = Keyboard.addListener(hideEvt, () => setKeyboardHeight(0));
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
-
-  const filteredUnis = useMemo(() => {
-    const q = uniSearch.trim().toLowerCase();
-    return q ? universities.filter((u) => u.name.toLowerCase().includes(q)) : universities;
-  }, [universities, uniSearch]);
 
   const canSubmit = name.trim().length >= 3 && description.trim().length >= 10 && !!selectedUni && !submitting;
 
@@ -81,8 +63,9 @@ export default function CreateClubScreen() {
     description.trim().length < 10 && 'a description (10+ characters)',
   ].filter(Boolean) as string[];
 
+  // Social fields sit at the bottom: keep them above the keyboard
   const scrollToBottomSoon = () => {
-    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 150);
+    setTimeout(() => scrollRef.current?.scrollToEnd({ animated: true }), 200);
   };
 
   const submit = async () => {
@@ -145,184 +128,163 @@ export default function CreateClubScreen() {
   };
 
   return (
-    <KeyboardAvoidingView
-      className="flex-1 bg-[#F6F9FF]"
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-    >
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       <ScrollView
         ref={scrollRef}
-        className="flex-1 px-5 pt-16"
+        style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
         // On Android the KeyboardAvoidingView does nothing, so we add the
         // keyboard height as extra scrollable space ourselves.
         contentContainerStyle={{
-          paddingBottom: 60 + (Platform.OS === 'android' ? keyboardHeight : 0),
+          paddingHorizontal: 20,
+          paddingTop: insets.top + 28,
+          paddingBottom: insets.bottom + 40 + (Platform.OS === 'android' ? keyboard.height : 0),
         }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
-        <Text className="text-3xl font-bold text-[#142B59]">Register your club</Text>
-        <Text className="text-[#667799] text-base mt-1 mb-6">
-          We check that your club is real and not already registered.
-        </Text>
+        <FadeIn>
+          <Text style={t.title}>Register your club</Text>
+          <Text style={[t.subtitle, { fontSize: 15, marginTop: 4, marginBottom: 24, lineHeight: 21 }]}>
+            We check that your club is real and not already registered.
+          </Text>
+        </FadeIn>
 
         {myClub?.status === 'rejected' && (
-          <View className="bg-red-50 border border-red-200 rounded-2xl p-4 mb-4">
-            <Text className="text-red-600 text-sm">
-              Your previous request was rejected. {myClub.ai_reasoning ?? ''} You can submit a corrected one.
-            </Text>
-          </View>
+          <Banner>{`Your previous request was rejected. ${myClub.ai_reasoning ?? ''} You can submit a corrected one.`}</Banner>
         )}
 
-        <Text className="text-[#142B59] font-semibold text-sm mb-2">Club name</Text>
-        <TextInput
-          value={name}
-          onChangeText={setName}
-          placeholder="e.g. Robotics Club"
-          placeholderTextColor="#667799"
-          maxLength={80}
-          className={inputClass}
-        />
+        <FadeIn delay={60}>
+          <TextField
+            label="Club name"
+            value={name}
+            onChangeText={setName}
+            placeholder="e.g. Robotics Club"
+            maxLength={80}
+            returnKeyType="next"
+          />
 
-        <Text className="text-[#142B59] font-semibold text-sm mb-2">University</Text>
-        <Pressable
-          onPress={() => setPickerOpen(true)}
-          className="flex-row items-center bg-white border border-[#E4EBF7] rounded-2xl px-4 py-3 mb-4"
-        >
-          <Text
-            className={`text-base flex-1 ${selectedUni ? 'text-[#142B59] font-semibold' : 'text-[#667799]'}`}
-            numberOfLines={1}
-          >
-            {selectedUni ? selectedUni.name : 'Select a university'}
-          </Text>
-          <Text className="text-[#1769F5] text-lg ml-3">▾</Text>
-        </Pressable>
-
-        <Text className="text-[#142B59] font-semibold text-sm mb-2">Description</Text>
-        <TextInput
-          value={description}
-          onChangeText={setDescription}
-          placeholder="What does your club do?"
-          placeholderTextColor="#667799"
-          multiline
-          maxLength={500}
-          textAlignVertical="top"
-          onFocus={scrollToBottomSoon}
-          className={`${inputClass} h-28`}
-        />
-
-        <Text className="text-[#142B59] font-semibold text-sm mb-2">
-          Facebook page (optional, but helps approval)
-        </Text>
-        <TextInput
-          value={facebook}
-          onChangeText={setFacebook}
-          placeholder="facebook.com/yourclub"
-          placeholderTextColor="#667799"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          onFocus={scrollToBottomSoon}
-          className={inputClass}
-        />
-
-        <Text className="text-[#142B59] font-semibold text-sm mb-2">
-          Instagram account (optional, but helps approval)
-        </Text>
-        <TextInput
-          value={instagram}
-          onChangeText={setInstagram}
-          placeholder="instagram.com/yourclub"
-          placeholderTextColor="#667799"
-          autoCapitalize="none"
-          autoCorrect={false}
-          keyboardType="url"
-          onFocus={scrollToBottomSoon}
-          className={inputClass}
-        />
-
-        {result && (
-          <View className="bg-red-50 border border-red-200 rounded-2xl p-4 mb-4">
-            <Text className="text-red-600 text-sm">{result.message}</Text>
+          <View style={{ marginBottom: 18 }}>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: colors.navy, marginBottom: 8 }}>University</Text>
+            <PressableScale
+              onPress={() => {
+                Keyboard.dismiss();
+                setPickerOpen(true);
+              }}
+              accessibilityRole="button"
+              accessibilityLabel="Select a university"
+              scaleTo={0.985}
+              style={[
+                { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg - 4 },
+                shadows.card,
+              ]}
+              contentStyle={({ pressed }) => ({
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 16,
+                paddingVertical: selectedUni ? 9 : 14,
+                minHeight: 52,
+                borderRadius: radii.lg - 5,
+                backgroundColor: pressed ? colors.tint : 'transparent',
+              })}
+            >
+              {selectedUni ? (
+                <View style={{ marginRight: 12 }}>
+                  <Avatar url={selectedUni.avatar_url} name={selectedUni.name} size={32} shape="rounded" kind="university" />
+                </View>
+              ) : (
+                <View style={{ marginRight: 12 }}>
+                  <Icon name="university" size={22} color={colors.mutedLight} />
+                </View>
+              )}
+              <Text
+                style={{ flex: 1, fontSize: 16, fontWeight: selectedUni ? '600' : '400', color: selectedUni ? colors.navy : colors.mutedLight }}
+                numberOfLines={1}
+              >
+                {selectedUni ? selectedUni.name : 'Select a university'}
+              </Text>
+              <Icon name="chevron-down" size={20} color={colors.navy} />
+            </PressableScale>
           </View>
-        )}
-        {error && (
-          <View className="bg-red-50 border border-red-200 rounded-2xl p-4 mb-4">
-            <Text className="text-red-600 text-sm">{error}</Text>
-          </View>
-        )}
+
+          <TextField
+            label="Description"
+            value={description}
+            onChangeText={setDescription}
+            placeholder="What does your club do?"
+            multiline
+            height={120}
+            maxLength={500}
+            counter
+          />
+
+          <TextField
+            label="Facebook page (optional, but helps approval)"
+            value={facebook}
+            onChangeText={setFacebook}
+            placeholder="facebook.com/yourclub"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            onFocus={scrollToBottomSoon}
+          />
+
+          <TextField
+            label="Instagram account (optional, but helps approval)"
+            value={instagram}
+            onChangeText={setInstagram}
+            placeholder="instagram.com/yourclub"
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="url"
+            onFocus={scrollToBottomSoon}
+          />
+        </FadeIn>
+
+        {result && <Banner>{result.message}</Banner>}
+        {error && <Banner>{error}</Banner>}
 
         {!canSubmit && !submitting && missing.length > 0 && (
-          <Text className="text-center text-[#667799] text-sm mb-3">
+          <Text style={{ textAlign: 'center', color: colors.muted, fontSize: 13, lineHeight: 19, marginBottom: 14 }}>
             Still needed: {missing.join(', ')}
           </Text>
         )}
 
-        <Pressable
-          onPress={submit}
+        <Button
+          label={submitting ? 'Verifying your club…' : 'Submit for verification'}
+          size="lg"
+          fullWidth
+          loading={submitting}
           disabled={!canSubmit}
-          className={`items-center py-4 rounded-full ${canSubmit ? 'bg-[#1769F5]' : 'bg-[#A9C3F7]'}`}
-        >
-          {submitting ? (
-            <View className="flex-row items-center">
-              <ActivityIndicator color="#fff" />
-              <Text className="text-white font-bold text-base ml-3">Verifying your club…</Text>
-            </View>
-          ) : (
-            <Text className="text-white font-bold text-base">Submit for verification</Text>
-          )}
-        </Pressable>
+          onPress={submit}
+        />
         {submitting && (
-          <Text className="text-center text-[#667799] text-sm mt-3">
+          <Text style={{ textAlign: 'center', color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 12 }}>
             Our AI is searching the web for your club. This can take up to a minute.
           </Text>
         )}
 
-        <Pressable onPress={backToStudent} disabled={submitting} className="items-center mt-6 py-2">
-          <Text className="text-[#667799] text-sm underline">I'm not a club — continue as a student</Text>
-        </Pressable>
+        <Text
+          onPress={submitting ? undefined : backToStudent}
+          suppressHighlighting
+          accessibilityRole="button"
+          style={{ textAlign: 'center', color: colors.muted, fontSize: 14, textDecorationLine: 'underline', marginTop: 24, paddingVertical: 8 }}
+        >
+          I'm not a club — continue as a student
+        </Text>
       </ScrollView>
 
-      {/* University picker */}
-      <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
-        <Pressable className="flex-1 bg-black/40 justify-start pt-24 px-6" onPress={() => setPickerOpen(false)}>
-          <Pressable className="bg-white rounded-3xl pt-4 pb-2 max-h-[65%]" onPress={() => {}}>
-            <View className="flex-row items-center bg-[#F6F9FF] border border-[#E4EBF7] rounded-2xl px-4 mx-4 mb-2">
-              <Text className="text-[#667799] mr-2">🔍</Text>
-              <TextInput
-                value={uniSearch}
-                onChangeText={setUniSearch}
-                placeholder="Search university..."
-                placeholderTextColor="#667799"
-                autoCorrect={false}
-                className="flex-1 py-3 text-base text-[#142B59]"
-              />
-            </View>
-            <FlatList
-              data={filteredUnis}
-              keyExtractor={(item) => item.id.toString()}
-              keyboardShouldPersistTaps="handled"
-              renderItem={({ item }) => (
-                <Pressable
-                  onPress={() => {
-                    setSelectedUni(item);
-                    setPickerOpen(false);
-                    setUniSearch('');
-                  }}
-                  className="flex-row items-center px-5 py-3 active:bg-[#EAF1FF]"
-                >
-                  <View className="mr-3">
-                    <Avatar url={item.avatar_url} name={item.name} size={40} />
-                  </View>
-                  <Text className="text-base flex-1 text-[#142B59]">{item.name}</Text>
-                </Pressable>
-              )}
-              ListEmptyComponent={
-                <Text className="text-center text-[#667799] py-6">No university matches your search.</Text>
-              }
-            />
-          </Pressable>
-        </Pressable>
-      </Modal>
+      <UniversityPicker
+        visible={pickerOpen}
+        onClose={() => setPickerOpen(false)}
+        universities={universities}
+        loading={loadingUnis}
+        selectedId={selectedUni?.id}
+        onSelect={(uni) => {
+          setSelectedUni(uni);
+          setPickerOpen(false);
+        }}
+      />
     </KeyboardAvoidingView>
   );
 }

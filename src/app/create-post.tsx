@@ -1,39 +1,41 @@
 import { useState } from 'react';
-import {
-  ActivityIndicator,
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
 import { useRouter } from 'expo-router';
+import { useUser } from '@clerk/expo';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
-import { useUser } from '@clerk/expo';
+import { useKeyboard } from '../../lib/use-keyboard';
+import { colors, radii, type as t } from '../../lib/theme';
+import Avatar from '../../components/Avatar';
+import Banner from '../../components/ui/Banner';
+import Button from '../../components/ui/Button';
+import FadeIn from '../../components/ui/FadeIn';
+import IconButton from '../../components/ui/IconButton';
+import Icon from '../../components/ui/Icon';
+import PressableScale from '../../components/ui/PressableScale';
+import TextField from '../../components/ui/TextField';
 
 const BUCKET_NAME = 'post-images';
 
 export default function CreatePostScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
   const supabase = useSupabase();
+  const { user } = useUser();
   const { myClub } = useApp();
+  const keyboard = useKeyboard();
 
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [content, setContent] = useState('');
   const [pickingImage, setPickingImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  
 
   const canPost = myClub?.status === 'approved';
   const busy = saving || pickingImage;
-  const { user } = useUser();
-const canSubmit = canPost && Boolean(user?.id) && (Boolean(imageUri) || content.trim().length > 0) && !busy;
+  const canSubmit = canPost && Boolean(user?.id) && (Boolean(imageUri) || content.trim().length > 0) && !busy;
 
   const pickImage = async () => {
     if (busy) return;
@@ -78,16 +80,14 @@ const canSubmit = canPost && Boolean(user?.id) && (Boolean(imageUri) || content.
     }
     const blob = await response.blob();
 
-    const { error: uploadError } = await supabase.storage
-      .from(BUCKET_NAME)
-      .upload(filePath, blob, {
-        contentType,
-        upsert: false,
-      });
+    const { error: uploadError } = await supabase.storage.from(BUCKET_NAME).upload(filePath, blob, {
+      contentType,
+      upsert: false,
+    });
 
     if (uploadError) {
-  throw new Error(`Storage upload: ${uploadError.message}`);
-}
+      throw new Error(`Storage upload: ${uploadError.message}`);
+    }
 
     const { data } = supabase.storage.from(BUCKET_NAME).getPublicUrl(filePath);
     if (!data?.publicUrl) {
@@ -106,16 +106,16 @@ const canSubmit = canPost && Boolean(user?.id) && (Boolean(imageUri) || content.
     try {
       const imageUrl = imageUri ? await uploadPostImage(imageUri, myClub.id) : null;
 
-const { error: insertError } = await supabase.from('posts').insert({
-  club_id: myClub.id,
-  author_id: user.id,
-  image_url: imageUrl,
-  content: content.trim(),
-});
+      const { error: insertError } = await supabase.from('posts').insert({
+        club_id: myClub.id,
+        author_id: user.id,
+        image_url: imageUrl,
+        content: content.trim(),
+      });
 
-if (insertError) {
-  throw new Error(`Posts insert: ${insertError.message}`);
-}
+      if (insertError) {
+        throw new Error(`Posts insert: ${insertError.message}`);
+      }
 
       router.back();
     } catch (err: unknown) {
@@ -126,109 +126,140 @@ if (insertError) {
     }
   };
 
+  // iOS draws modals below the status bar; Android draws them under it.
+  const topPad = Platform.OS === 'android' ? insets.top + 12 : 20;
+
+  const blockedMessage =
+    myClub?.status === 'pending'
+      ? 'Your club is still under review. You can post as soon as it is approved.'
+      : myClub?.status === 'rejected'
+        ? 'Your club request was rejected, so posting is unavailable.'
+        : 'Only verified clubs can post.';
+
   return (
     <KeyboardAvoidingView
-      className="flex-1 bg-[#F6F9FF] px-5 pt-8"
+      style={{ flex: 1, backgroundColor: colors.bg, paddingTop: topPad }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      <View className="flex-row items-center justify-between mb-6">
-        <Pressable onPress={() => router.back()} disabled={busy} hitSlop={10}>
-          <Text className="text-[#667799] text-base">Cancel</Text>
-        </Pressable>
-
-        <Text className="text-lg font-bold text-[#142B59]">New post</Text>
-
-        <Pressable
-          onPress={publish}
-          disabled={!canSubmit}
-          className={`px-5 py-2 rounded-full min-w-[68px] items-center ${
-            canSubmit ? 'bg-[#1769F5]' : 'bg-[#A9C3F7]'
-          }`}
+      {/* Header */}
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 18 }}>
+        <Text
+          onPress={busy ? undefined : () => router.back()}
+          suppressHighlighting
+          accessibilityRole="button"
+          style={{ color: colors.muted, fontSize: 16, paddingVertical: 8, minWidth: 68 }}
         >
-          {saving ? (
-            <ActivityIndicator size="small" color="#fff" />
-          ) : (
-            <Text className="text-white font-bold">Post</Text>
-          )}
-        </Pressable>
+          Cancel
+        </Text>
+
+        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.navy }}>New post</Text>
+
+        <Button label="Post" size="sm" loading={saving} disabled={!canSubmit} onPress={publish} style={{ minWidth: 68 }} />
       </View>
 
       {!canPost ? (
-        <View className="bg-amber-50 border border-amber-200 rounded-2xl p-4">
-          <Text className="text-amber-800 text-sm">
-            Only verified clubs can post. Your club is still under review.
-          </Text>
+        <View style={{ paddingHorizontal: 20 }}>
+          <Banner kind="notice">{blockedMessage}</Banner>
         </View>
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          contentContainerStyle={{ paddingBottom: 48 }}
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          contentContainerStyle={{
+            paddingHorizontal: 20,
+            paddingBottom: insets.bottom + 40 + (Platform.OS === 'android' ? keyboard.height : 0),
+          }}
         >
-          <Text className="text-[#667799] mb-3">Posting as {myClub.name}</Text>
+          <FadeIn style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+            <Avatar url={myClub.avatar_url} name={myClub.name} size={36} shape="rounded" />
+            <View style={{ marginLeft: 10, flex: 1 }}>
+              <Text style={[t.caption]}>Posting as</Text>
+              <Text style={{ fontSize: 15, fontWeight: '700', color: colors.navy }} numberOfLines={1}>
+                {myClub.name}
+              </Text>
+            </View>
+          </FadeIn>
 
           {/* 1. Image first */}
           {imageUri ? (
-            <View className="mb-4">
-              <Image
-                source={{ uri: imageUri }}
-                className="w-full h-80 rounded-2xl bg-[#EAF1FF]"
-                resizeMode="cover"
-              />
-              <View className="flex-row justify-end gap-5 mt-2">
-                <Pressable onPress={pickImage} disabled={busy} hitSlop={8}>
-                  <Text className="text-[#1769F5] font-semibold text-sm">Change photo</Text>
-                </Pressable>
-                <Pressable
-                  onPress={() => setImageUri(null)}
+            <FadeIn style={{ marginBottom: 18 }}>
+              <View>
+                <Image
+                  source={{ uri: imageUri }}
+                  style={{ width: '100%', height: 320, borderRadius: radii.lg, backgroundColor: colors.tint }}
+                  resizeMode="cover"
+                />
+                <IconButton
+                  icon="x"
+                  label="Remove photo"
+                  size={34}
                   disabled={busy}
-                  hitSlop={8}
-                >
-                  <Text className="text-[#667799] font-semibold text-sm">Remove</Text>
-                </Pressable>
+                  onPress={() => setImageUri(null)}
+                  style={{ position: 'absolute', top: 10, right: 10 }}
+                />
               </View>
-            </View>
+              <Text
+                onPress={busy ? undefined : pickImage}
+                suppressHighlighting
+                accessibilityRole="button"
+                style={{ alignSelf: 'center', color: colors.primary, fontWeight: '600', fontSize: 14, paddingVertical: 10 }}
+              >
+                Change photo
+              </Text>
+            </FadeIn>
           ) : (
-            <Pressable
+            <PressableScale
               onPress={pickImage}
               disabled={busy}
-              className="w-full h-52 bg-white border border-dashed border-[#B7CCF5] rounded-2xl items-center justify-center mb-4 active:bg-[#EAF1FF]"
+              accessibilityRole="button"
+              accessibilityLabel="Add a photo"
+              scaleTo={0.985}
+              style={{
+                marginBottom: 18,
+                backgroundColor: colors.surface,
+                borderWidth: 1.5,
+                borderStyle: 'dashed',
+                borderColor: '#B7CCF5',
+                borderRadius: radii.lg,
+              }}
+              contentStyle={({ pressed }) => ({
+                height: 190,
+                alignItems: 'center',
+                justifyContent: 'center',
+                borderRadius: radii.lg - 2,
+                backgroundColor: pressed ? colors.tint : 'transparent',
+              })}
             >
               {pickingImage ? (
-                <ActivityIndicator color="#1769F5" />
+                <ActivityIndicator color={colors.primary} />
               ) : (
                 <>
-                  <Text className="text-3xl mb-2">📷</Text>
-                  <Text className="text-[#142B59] font-semibold text-base">Add a photo</Text>
-                  <Text className="text-[#667799] text-xs mt-1">
-                    Tap to choose from your gallery
-                  </Text>
+                  <View
+                    style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}
+                  >
+                    <Icon name="image" size={26} color={colors.primary} />
+                  </View>
+                  <Text style={{ color: colors.navy, fontWeight: '700', fontSize: 16 }}>Add a photo</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13, marginTop: 3 }}>Tap to choose from your gallery</Text>
                 </>
               )}
-            </Pressable>
+            </PressableScale>
           )}
 
           {/* 2. Description below image */}
-          <TextInput
+          <TextField
             value={content}
             onChangeText={setContent}
             editable={!busy}
-            placeholder="Write a description..."
-            placeholderTextColor="#667799"
+            placeholder="Write a description…"
             multiline
+            height={150}
             maxLength={2000}
-            textAlignVertical="top"
-            className="bg-white border border-[#E4EBF7] rounded-2xl p-4 text-base text-[#142B59] h-36"
+            counter
           />
-          <Text className="text-right text-[#667799] text-xs mt-1">
-            {content.length}/2000
-          </Text>
 
-          {error && (
-            <View className="bg-red-50 border border-red-200 rounded-2xl p-4 mt-4">
-              <Text className="text-red-600 text-sm">{error}</Text>
-            </View>
-          )}
+          {error && <Banner>{error}</Banner>}
         </ScrollView>
       )}
     </KeyboardAvoidingView>

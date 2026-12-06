@@ -21,10 +21,16 @@ export const colors = {
   warningText: '#8A6100',
   like: '#E1306C',
   bubbleOther: '#EAF0FB',
+  success: '#12A36B',
+  successBg: '#E6F7F0',
+  overlay: 'rgba(20, 43, 89, 0.45)',
   white: '#FFFFFF',
 } as const;
 
 export const radii = { sm: 10, md: 14, lg: 20, xl: 28, pill: 999 } as const;
+
+// Animation timings (ms) so every transition in the app feels the same.
+export const motion = { fast: 160, base: 240, slow: 360 } as const;
 
 export const spacing = { xs: 4, sm: 8, md: 12, lg: 16, xl: 20, xxl: 28 } as const;
 

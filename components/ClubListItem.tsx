@@ -26,7 +26,7 @@ export default function ClubListItem({
   onMessage?: () => void;
 }) {
   return (
-    <Card onPress={onPress} padding={14} style={{ marginBottom: 12 }}>
+    <Card onPress={onPress} padding={14} style={{ marginBottom: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
         <Avatar url={club.avatar_url} name={club.name} size={56} shape="rounded" />
         <View style={{ flex: 1, marginHorizontal: 12 }}>
@@ -49,22 +49,22 @@ export default function ClubListItem({
             <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>Your club</Text>
           </View>
         ) : (
-          <View style={{ alignItems: 'flex-end' }}>
+          <View style={{ alignItems: 'center' }}>
             <Button
               label={isFollowing ? 'Following' : 'Follow'}
               size="sm"
               variant={isFollowing ? 'secondary' : 'primary'}
               onPress={onToggleFollow}
-              style={{ minWidth: 92 }}
+              style={{ minWidth: 96 }}
             />
             {onMessage && (
               <IconButton
                 icon="message"
                 label={`Message ${club.name}`}
-                size={32}
+                size={34}
                 variant="soft"
                 onPress={onMessage}
-                style={{ marginTop: 8 }}
+                style={{ marginTop: 10 }}
               />
             )}
           </View>

@@ -1,6 +1,8 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
   ActivityIndicator,
+  Animated,
+  Easing,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -13,6 +15,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
+import { useKeyboard } from '../../../lib/use-keyboard';
 import { clockTime, dayKey, dayLabel } from '../../../lib/time';
 import { colors, shadows } from '../../../lib/theme';
 import Avatar from '../../../components/Avatar';
@@ -32,10 +35,38 @@ type ChatItem =
   | { type: 'day'; key: string; label: string }
   | { type: 'msg'; key: string; message: MessageRow };
 
+const GROUP_GAP_MS = 5 * 60 * 1000; // messages further apart than this start a new group
+
+// New messages pop in; the history that was already there when the chat opened does not animate.
+function PopIn({ animate, children }: { animate: boolean; children: ReactNode }) {
+  const progress = useRef(new Animated.Value(animate ? 0 : 1)).current;
+
+  useEffect(() => {
+    if (!animate) return;
+    Animated.timing(progress, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
+  }, [animate, progress]);
+
+  return (
+    <Animated.View
+      style={{
+        opacity: progress,
+        transform: [
+          { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) },
+          { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) },
+        ],
+      }}
+    >
+      {children}
+    </Animated.View>
+  );
+}
+
 export default function ChatScreen() {
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboard();
   const listRef = useRef<FlatList<ChatItem>>(null);
+  const initialIds = useRef<Set<number> | null>(null); // ids present when the chat first loaded
   const supabase = useSupabase();
   const { user } = useUser();
   const params = useLocalSearchParams<{
@@ -69,7 +100,9 @@ export default function ChatScreen() {
       setErrorMsg(error.message);
     } else {
       setErrorMsg(null);
-      setMessages((data ?? []) as MessageRow[]);
+      const rows = (data ?? []) as MessageRow[];
+      if (!initialIds.current) initialIds.current = new Set(rows.map((r) => r.id));
+      setMessages(rows);
     }
     setLoading(false);
   }, [supabase, conversationId]);
@@ -102,6 +135,11 @@ export default function ChatScreen() {
       supabase.removeChannel(channel);
     };
   }, [supabase, conversationId]);
+
+  // Keep the latest message visible when the keyboard opens
+  useEffect(() => {
+    if (keyboard.open) setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
+  }, [keyboard.open]);
 
   const sendMessage = async () => {
     const trimmed = text.trim();
@@ -152,6 +190,14 @@ export default function ChatScreen() {
 
   const canSend = !!text.trim() && !sending;
 
+  // Android (edge-to-edge) does not resize for the keyboard, so lift the composer ourselves.
+  // iOS is handled by KeyboardAvoidingView.
+  const composerBottom = keyboard.open
+    ? Platform.OS === 'android'
+      ? keyboard.height + 10
+      : 10
+    : Math.max(insets.bottom, 10);
+
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.bg }}
@@ -159,18 +205,26 @@ export default function ChatScreen() {
     >
       {/* Header */}
       <View
-        style={{
-          flexDirection: 'row',
-          alignItems: 'center',
-          paddingTop: insets.top + 8,
-          paddingBottom: 12,
-          paddingHorizontal: 16,
-          backgroundColor: colors.surface,
-          borderBottomWidth: 1,
-          borderBottomColor: colors.border,
-        }}
+        style={[
+          {
+            flexDirection: 'row',
+            alignItems: 'center',
+            paddingTop: insets.top + 8,
+            paddingBottom: 12,
+            paddingHorizontal: 16,
+            backgroundColor: colors.surface,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.border,
+          },
+        ]}
       >
-        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Go back" style={{ marginRight: 12 }}>
+        <Pressable
+          onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/messages'))}
+          hitSlop={12}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+          style={{ marginRight: 12 }}
+        >
           <Icon name="arrow-left" size={24} color={colors.navy} />
         </Pressable>
         <Avatar name={title} size={40} />
@@ -192,56 +246,79 @@ export default function ChatScreen() {
           ref={listRef}
           data={items}
           keyExtractor={(item) => item.key}
-          contentContainerStyle={{ padding: 16, paddingBottom: 20, flexGrow: 1 }}
-          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
-          renderItem={({ item }) => {
+          keyboardShouldPersistTaps="handled"
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, flexGrow: 1 }}
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: initialIds.current !== null && messages.length > initialIds.current.size })}
+          renderItem={({ item, index }) => {
             if (item.type === 'day') {
               return (
-                <View style={{ alignItems: 'center', marginVertical: 10 }}>
+                <View style={{ alignItems: 'center', marginTop: index === 0 ? 4 : 14, marginBottom: 12 }}>
                   <View style={{ backgroundColor: colors.bubbleOther, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 5 }}>
                     <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '600' }}>{item.label}</Text>
                   </View>
                 </View>
               );
             }
+
             const m = item.message;
             const isMine = m.sender_id === userId;
+
+            // Group consecutive messages from the same sender: tight spacing, one avatar and one tail per group
+            const next = items[index + 1];
+            const endsGroup =
+              !next ||
+              next.type === 'day' ||
+              next.message.sender_id !== m.sender_id ||
+              new Date(next.message.created_at).getTime() - new Date(m.created_at).getTime() > GROUP_GAP_MS;
+
+            const animate = !!initialIds.current && !initialIds.current.has(m.id);
+
             return (
-              <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: isMine ? 'flex-end' : 'flex-start', marginBottom: 10 }}>
-                {!isMine && (
-                  <View style={{ marginRight: 8 }}>
-                    <Avatar name={title} size={28} />
-                  </View>
-                )}
+              <PopIn animate={animate}>
                 <View
                   style={{
-                    maxWidth: '78%',
-                    paddingHorizontal: 14,
-                    paddingTop: 10,
-                    paddingBottom: 7,
-                    borderRadius: 20,
-                    borderBottomRightRadius: isMine ? 6 : 20,
-                    borderBottomLeftRadius: isMine ? 20 : 6,
-                    backgroundColor: isMine ? colors.primary : colors.bubbleOther,
+                    flexDirection: 'row',
+                    alignItems: 'flex-end',
+                    justifyContent: isMine ? 'flex-end' : 'flex-start',
+                    marginBottom: endsGroup ? 14 : 4,
                   }}
                 >
-                  <Text style={{ fontSize: 15.5, lineHeight: 21, color: isMine ? '#fff' : colors.navy }}>{m.content}</Text>
-                  <Text
+                  {!isMine && (
+                    <View style={{ width: 28, marginRight: 8 }}>{endsGroup ? <Avatar name={title} size={28} /> : null}</View>
+                  )}
+                  <View
                     style={{
-                      fontSize: 11,
-                      marginTop: 3,
-                      alignSelf: 'flex-end',
-                      color: isMine ? 'rgba(255,255,255,0.75)' : colors.muted,
+                      maxWidth: '78%',
+                      paddingHorizontal: 14,
+                      paddingTop: 10,
+                      paddingBottom: endsGroup ? 7 : 10,
+                      borderRadius: 20,
+                      borderBottomRightRadius: isMine && endsGroup ? 6 : 20,
+                      borderBottomLeftRadius: !isMine && endsGroup ? 6 : 20,
+                      backgroundColor: isMine ? colors.primary : colors.bubbleOther,
                     }}
                   >
-                    {clockTime(m.created_at)}
-                  </Text>
+                    <Text style={{ fontSize: 15.5, lineHeight: 21, color: isMine ? '#fff' : colors.navy }}>{m.content}</Text>
+                    {endsGroup && (
+                      <Text
+                        style={{
+                          fontSize: 11,
+                          marginTop: 3,
+                          alignSelf: 'flex-end',
+                          color: isMine ? 'rgba(255,255,255,0.75)' : colors.muted,
+                        }}
+                      >
+                        {clockTime(m.created_at)}
+                      </Text>
+                    )}
+                  </View>
                 </View>
-              </View>
+              </PopIn>
             );
           }}
           ListEmptyComponent={
-            <Text style={{ textAlign: 'center', color: colors.muted, marginTop: 64 }}>
+            <Text style={{ textAlign: 'center', color: colors.muted, marginTop: 64, paddingHorizontal: 24, lineHeight: 21 }}>
               Say hello to {title} to start the conversation.
             </Text>
           }
@@ -255,7 +332,7 @@ export default function ChatScreen() {
           alignItems: 'flex-end',
           paddingHorizontal: 14,
           paddingTop: 10,
-          paddingBottom: Math.max(insets.bottom, 10),
+          paddingBottom: composerBottom,
           backgroundColor: colors.surface,
           borderTopWidth: 1,
           borderTopColor: colors.border,
@@ -275,8 +352,8 @@ export default function ChatScreen() {
             borderColor: colors.border,
             borderRadius: 22,
             paddingHorizontal: 16,
-            paddingTop: 10,
-            paddingBottom: 10,
+            paddingTop: 11,
+            paddingBottom: 11,
             fontSize: 15.5,
             color: colors.navy,
             maxHeight: 120,
@@ -288,14 +365,15 @@ export default function ChatScreen() {
           disabled={!canSend}
           accessibilityRole="button"
           accessibilityLabel="Send message"
-          style={[
+          style={({ pressed }) => [
             {
               width: 46,
               height: 46,
               borderRadius: 23,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: canSend ? colors.primary : colors.disabled,
+              backgroundColor: canSend ? (pressed ? colors.primaryPressed : colors.primary) : colors.disabled,
+              transform: [{ scale: pressed && canSend ? 0.94 : 1 }],
             },
             canSend ? shadows.card : null,
           ]}
