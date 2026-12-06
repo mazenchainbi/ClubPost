@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -10,8 +10,14 @@ import {
   View,
 } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
+import { clockTime, dayKey, dayLabel } from '../../../lib/time';
+import { colors, shadows } from '../../../lib/theme';
+import Avatar from '../../../components/Avatar';
+import Banner from '../../../components/ui/Banner';
+import Icon from '../../../components/ui/Icon';
 
 type MessageRow = {
   id: number;
@@ -22,8 +28,14 @@ type MessageRow = {
   created_at: string;
 };
 
+type ChatItem =
+  | { type: 'day'; key: string; label: string }
+  | { type: 'msg'; key: string; message: MessageRow };
+
 export default function ChatScreen() {
   const router = useRouter();
+  const insets = useSafeAreaInsets();
+  const listRef = useRef<FlatList<ChatItem>>(null);
   const supabase = useSupabase();
   const { user } = useUser();
   const params = useLocalSearchParams<{
@@ -123,53 +135,113 @@ export default function ChatScreen() {
     }
   };
 
+  // Messages interleaved with a date separator whenever the day changes
+  const items = useMemo<ChatItem[]>(() => {
+    const out: ChatItem[] = [];
+    let lastDay = '';
+    for (const m of messages) {
+      const k = dayKey(m.created_at);
+      if (k !== lastDay) {
+        out.push({ type: 'day', key: `day-${k}`, label: dayLabel(m.created_at) });
+        lastDay = k;
+      }
+      out.push({ type: 'msg', key: `msg-${m.id}`, message: m });
+    }
+    return out;
+  }, [messages]);
+
+  const canSend = !!text.trim() && !sending;
+
   return (
     <KeyboardAvoidingView
-      className="flex-1 bg-[#FAF7F2] pt-14"
+      style={{ flex: 1, backgroundColor: colors.bg }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       {/* Header */}
-      <View className="flex-row items-center justify-between px-5 pb-4 border-b border-[#E8E1D9]">
-        <Pressable onPress={() => router.back()} hitSlop={12}>
-          <Text className="text-[#C56A53] text-base font-semibold">← Back</Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          paddingTop: insets.top + 8,
+          paddingBottom: 12,
+          paddingHorizontal: 16,
+          backgroundColor: colors.surface,
+          borderBottomWidth: 1,
+          borderBottomColor: colors.border,
+        }}
+      >
+        <Pressable onPress={() => router.back()} hitSlop={12} accessibilityRole="button" accessibilityLabel="Go back" style={{ marginRight: 12 }}>
+          <Icon name="arrow-left" size={24} color={colors.navy} />
         </Pressable>
-        <Text className="text-lg font-bold text-[#3D3D3D] flex-1 text-center mx-3" numberOfLines={1}>
+        <Avatar name={title} size={40} />
+        <Text style={{ flex: 1, marginLeft: 12, fontSize: 17, fontWeight: '700', color: colors.navy }} numberOfLines={1}>
           {title}
         </Text>
-        <View className="w-12" />
       </View>
 
       {errorMsg && (
-        <View className="bg-red-50 border border-red-200 rounded-2xl p-3 mx-5 mt-3">
-          <Text className="text-red-600 text-xs">{errorMsg}</Text>
+        <View style={{ marginHorizontal: 20, marginTop: 12 }}>
+          <Banner>{errorMsg}</Banner>
         </View>
       )}
 
       {loading ? (
-        <ActivityIndicator size="large" color="#C56A53" className="mt-10" />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
-          data={messages}
-          keyExtractor={(item) => item.id.toString()}
-          contentContainerStyle={{ padding: 20, paddingBottom: 24 }}
+          ref={listRef}
+          data={items}
+          keyExtractor={(item) => item.key}
+          contentContainerStyle={{ padding: 16, paddingBottom: 20, flexGrow: 1 }}
+          onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: false })}
           renderItem={({ item }) => {
-            const isMine = item.sender_id === userId;
+            if (item.type === 'day') {
+              return (
+                <View style={{ alignItems: 'center', marginVertical: 10 }}>
+                  <View style={{ backgroundColor: colors.bubbleOther, borderRadius: 999, paddingHorizontal: 14, paddingVertical: 5 }}>
+                    <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '600' }}>{item.label}</Text>
+                  </View>
+                </View>
+              );
+            }
+            const m = item.message;
+            const isMine = m.sender_id === userId;
             return (
-              <View
-                className={`max-w-[80%] rounded-3xl px-4 py-3 mb-3 ${
-                  isMine
-                    ? 'self-end bg-[#C56A53]'
-                    : 'self-start bg-white border border-[#E8E1D9]'
-                }`}
-              >
-                <Text className={`text-base leading-5 ${isMine ? 'text-white' : 'text-[#3D3D3D]'}`}>
-                  {item.content}
-                </Text>
+              <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: isMine ? 'flex-end' : 'flex-start', marginBottom: 10 }}>
+                {!isMine && (
+                  <View style={{ marginRight: 8 }}>
+                    <Avatar name={title} size={28} />
+                  </View>
+                )}
+                <View
+                  style={{
+                    maxWidth: '78%',
+                    paddingHorizontal: 14,
+                    paddingTop: 10,
+                    paddingBottom: 7,
+                    borderRadius: 20,
+                    borderBottomRightRadius: isMine ? 6 : 20,
+                    borderBottomLeftRadius: isMine ? 20 : 6,
+                    backgroundColor: isMine ? colors.primary : colors.bubbleOther,
+                  }}
+                >
+                  <Text style={{ fontSize: 15.5, lineHeight: 21, color: isMine ? '#fff' : colors.navy }}>{m.content}</Text>
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      marginTop: 3,
+                      alignSelf: 'flex-end',
+                      color: isMine ? 'rgba(255,255,255,0.75)' : colors.muted,
+                    }}
+                  >
+                    {clockTime(m.created_at)}
+                  </Text>
+                </View>
               </View>
             );
           }}
           ListEmptyComponent={
-            <Text className="text-center text-[#8A8A8A] mt-16">
+            <Text style={{ textAlign: 'center', color: colors.muted, marginTop: 64 }}>
               Say hello to {title} to start the conversation.
             </Text>
           }
@@ -177,24 +249,58 @@ export default function ChatScreen() {
       )}
 
       {/* Composer */}
-      <View className="flex-row items-center px-4 py-3 bg-white border-t border-[#E8E1D9]">
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'flex-end',
+          paddingHorizontal: 14,
+          paddingTop: 10,
+          paddingBottom: Math.max(insets.bottom, 10),
+          backgroundColor: colors.surface,
+          borderTopWidth: 1,
+          borderTopColor: colors.border,
+        }}
+      >
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder="Write a message…"
-          placeholderTextColor="#8A8A8A"
+          placeholder="Type a message…"
+          placeholderTextColor={colors.mutedLight}
           multiline
           maxLength={2000}
-          className="flex-1 bg-[#FAF7F2] border border-[#E8E1D9] rounded-2xl px-4 py-2.5 text-base text-[#3D3D3D] max-h-28 mr-3"
+          style={{
+            flex: 1,
+            backgroundColor: colors.bg,
+            borderWidth: 1,
+            borderColor: colors.border,
+            borderRadius: 22,
+            paddingHorizontal: 16,
+            paddingTop: 10,
+            paddingBottom: 10,
+            fontSize: 15.5,
+            color: colors.navy,
+            maxHeight: 120,
+            marginRight: 10,
+          }}
         />
         <Pressable
           onPress={sendMessage}
-          disabled={!text.trim() || sending}
-          className={`px-4 py-3 rounded-full ${
-            text.trim() && !sending ? 'bg-[#C56A53]' : 'bg-[#E3C4BB]'
-          }`}
+          disabled={!canSend}
+          accessibilityRole="button"
+          accessibilityLabel="Send message"
+          style={[
+            {
+              width: 46,
+              height: 46,
+              borderRadius: 23,
+              alignItems: 'center',
+              justifyContent: 'center',
+              backgroundColor: canSend ? colors.primary : colors.disabled,
+            },
+            canSend ? shadows.card : null,
+          ]}
         >
-          <Text className="text-white font-bold">Send</Text>
+          {sending ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="send" size={20} color="#fff" />}
         </Pressable>
       </View>
     </KeyboardAvoidingView>

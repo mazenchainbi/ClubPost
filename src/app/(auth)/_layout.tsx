@@ -1,5 +1,6 @@
 import { Redirect, Stack } from 'expo-router'
 import { useAuth } from '@clerk/expo'
+import { colors } from '../../../lib/theme'
 
 export default function AuthLayout() {
   
@@ -9,5 +10,19 @@ export default function AuthLayout() {
 
   if (isSignedIn) return <Redirect href="/(tabs)" />
 
-  return <Stack screenOptions={{ headerShown: false }} />
+  return (
+    <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack.Screen name="welcome" />
+      <Stack.Screen
+        name="sign-in"
+        options={{
+          headerShown: true,
+          title: '',
+          headerTintColor: colors.primary,
+          headerShadowVisible: false,
+          headerStyle: { backgroundColor: colors.bg },
+        }}
+      />
+    </Stack>
+  )
 }

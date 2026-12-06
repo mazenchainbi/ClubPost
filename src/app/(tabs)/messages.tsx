@@ -1,10 +1,18 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
 import { useApp } from '../../../lib/app-context';
 import Avatar from '../../../components/Avatar';
+import Card from '../../../components/ui/Card';
+import Screen from '../../../components/ui/Screen';
+import ScreenHeader from '../../../components/ui/ScreenHeader';
+import Banner from '../../../components/ui/Banner';
+import EmptyState from '../../../components/ui/EmptyState';
+import IconButton from '../../../components/ui/IconButton';
+import { timeAgo } from '../../../lib/time';
+import { colors, shadows } from '../../../lib/theme';
 
 type ConversationRow = {
   id: number;
@@ -15,17 +23,6 @@ type ConversationRow = {
   last_message_at: string;
   club: { id: number; name: string; avatar_url: string | null; owner_id: string } | null;
 };
-
-function formatTime(iso: string) {
-  const date = new Date(iso);
-  const diffSec = Math.max(1, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (diffSec < 60) return 'now';
-  const diffMin = Math.floor(diffSec / 60);
-  if (diffMin < 60) return `${diffMin}m`;
-  const diffHr = Math.floor(diffMin / 60);
-  if (diffHr < 24) return `${diffHr}h`;
-  return date.toLocaleDateString();
-}
 
 export default function MessagesScreen() {
   const router = useRouter();
@@ -106,20 +103,17 @@ export default function MessagesScreen() {
   };
 
   return (
-    <View className="flex-1 bg-[#FAF7F2] pt-16 px-5">
-      <Text className="text-3xl font-bold text-[#3D3D3D]">Messages</Text>
-      <Text className="text-[#8A8A8A] text-base mt-1 mb-5">
-        {ownedApprovedClubId ? 'Chats with students and clubs' : 'Your conversations with clubs'}
-      </Text>
-
-      {errorMsg && (
-        <View className="bg-red-50 border border-red-200 rounded-2xl p-4 mb-4">
-          <Text className="text-red-600 text-sm">{errorMsg}</Text>
-        </View>
-      )}
+    <Screen padded={false}>
+      <View style={{ paddingHorizontal: 20 }}>
+        <ScreenHeader
+          title="Messages"
+          subtitle={ownedApprovedClubId ? 'Chats with students and clubs' : 'Your conversations with clubs'}
+        />
+        {errorMsg && <Banner>{errorMsg}</Banner>}
+      </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color="#C56A53" className="mt-10" />
+        <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
       ) : (
         <FlatList
           data={conversations}
@@ -127,7 +121,7 @@ export default function MessagesScreen() {
           refreshing={refreshing}
           onRefresh={onRefresh}
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 100 }}
+          contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 100 }}
           renderItem={({ item }) => {
             const viewingAsClubOwner =
               !!userId && item.club?.owner_id === userId && item.student_id !== userId;
@@ -135,7 +129,9 @@ export default function MessagesScreen() {
             const avatarUrl = viewingAsClubOwner ? null : (item.club?.avatar_url ?? null);
 
             return (
-              <Pressable
+              <Card
+                padding={14}
+                style={{ marginBottom: 12 }}
                 onPress={() =>
                   router.push({
                     pathname: '/chat/[conversationId]',
@@ -148,33 +144,38 @@ export default function MessagesScreen() {
                     },
                   })
                 }
-                className="flex-row items-center bg-white rounded-3xl p-4 mb-3 border border-[#F0EBE5] active:bg-[#F3EEE8]"
               >
-                <View className="mr-3">
-                  <Avatar url={avatarUrl} name={title} size={48} />
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Avatar url={avatarUrl} name={title} size={52} />
+                  <View style={{ flex: 1, marginLeft: 12, marginRight: 8 }}>
+                    <Text style={{ fontWeight: '700', fontSize: 16, color: colors.navy }} numberOfLines={1}>
+                      {title}
+                    </Text>
+                    <Text style={{ color: colors.muted, fontSize: 14, marginTop: 2 }} numberOfLines={1}>
+                      {item.last_message_text ?? 'Start the conversation…'}
+                    </Text>
+                  </View>
+                  <Text style={{ color: colors.mutedLight, fontSize: 12 }}>{timeAgo(item.last_message_at, true)}</Text>
                 </View>
-                <View className="flex-1 mr-2">
-                  <Text className="font-bold text-base text-[#3D3D3D]" numberOfLines={1}>
-                    {title}
-                  </Text>
-                  <Text className="text-[#8A8A8A] text-sm mt-0.5" numberOfLines={1}>
-                    {item.last_message_text ?? 'Start the conversation…'}
-                  </Text>
-                </View>
-                <Text className="text-[#8A8A8A] text-xs">{formatTime(item.last_message_at)}</Text>
-              </Pressable>
+              </Card>
             );
           }}
           ListEmptyComponent={
-            <View className="items-center mt-20">
-              <Text className="text-5xl mb-3">💬</Text>
-              <Text className="text-[#8A8A8A] text-base text-center">
-                No messages yet. Tap "Message" on any club to start a chat.
-              </Text>
-            </View>
+            <EmptyState
+              icon="message"
+              title="No messages yet"
+              message='Open a club and tap "Message" to start a chat.'
+            />
           }
         />
       )}
-    </View>
+
+      {/* Start a new conversation: pick a club in Discover */}
+      {!ownedApprovedClubId && (
+        <View style={[{ position: 'absolute', right: 20, bottom: 20, borderRadius: 28 }, shadows.floating]}>
+          <IconButton icon="edit" label="Start a new conversation" size={56} variant="primary" onPress={() => router.push('/clubs')} />
+        </View>
+      )}
+    </Screen>
   );
 }

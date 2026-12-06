@@ -35,23 +35,23 @@ export default function OnboardingScreen() {
     <Pressable
       onPress={() => pick(role)}
       disabled={saving !== null}
-      className="bg-white border border-[#E8E1D9] rounded-3xl p-6 mb-4 active:bg-[#F3EEE8]"
+      className="bg-white border border-[#E4EBF7] rounded-3xl p-6 mb-4 active:bg-[#EAF1FF]"
     >
       <View className="flex-row items-center">
         <Text className="text-4xl mr-4">{emoji}</Text>
         <View className="flex-1">
-          <Text className="text-xl font-bold text-[#3D3D3D]">{title}</Text>
-          <Text className="text-[#8A8A8A] mt-1 leading-5">{subtitle}</Text>
+          <Text className="text-xl font-bold text-[#142B59]">{title}</Text>
+          <Text className="text-[#667799] mt-1 leading-5">{subtitle}</Text>
         </View>
-        {saving === role && <ActivityIndicator color="#C56A53" />}
+        {saving === role && <ActivityIndicator color="#1769F5" />}
       </View>
     </Pressable>
   );
 
   return (
-    <View className="flex-1 bg-[#FAF7F2] pt-24 px-5">
-      <Text className="text-3xl font-bold text-[#3D3D3D]">Welcome 👋</Text>
-      <Text className="text-[#8A8A8A] text-base mt-1 mb-8">How will you use the app?</Text>
+    <View className="flex-1 bg-[#F6F9FF] pt-24 px-5">
+      <Text className="text-3xl font-bold text-[#142B59]">Welcome 👋</Text>
+      <Text className="text-[#667799] text-base mt-1 mb-8">How will you use the app?</Text>
 
       <Option
         role="user"

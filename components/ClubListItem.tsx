@@ -1,0 +1,75 @@
+import { Text, View } from 'react-native';
+import Avatar from './Avatar';
+import Card from './ui/Card';
+import Button from './ui/Button';
+import IconButton from './ui/IconButton';
+import { colors } from '../lib/theme';
+
+export type ClubSummary = { id: number; name: string; description: string | null; avatar_url: string | null };
+
+// Club row used in Discover and My Clubs: logo, name, description, follow + message actions.
+export default function ClubListItem({
+  club,
+  isFollowing,
+  followers,
+  isOwn = false,
+  onPress,
+  onToggleFollow,
+  onMessage,
+}: {
+  club: ClubSummary;
+  isFollowing: boolean;
+  followers?: number | null;
+  isOwn?: boolean;
+  onPress: () => void;
+  onToggleFollow: () => void;
+  onMessage?: () => void;
+}) {
+  return (
+    <Card onPress={onPress} padding={14} style={{ marginBottom: 12 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <Avatar url={club.avatar_url} name={club.name} size={56} shape="rounded" />
+        <View style={{ flex: 1, marginHorizontal: 12 }}>
+          <Text style={{ fontWeight: '700', fontSize: 16, color: colors.navy }} numberOfLines={2}>
+            {club.name}
+          </Text>
+          {!!club.description && (
+            <Text style={{ color: colors.muted, fontSize: 12.5, lineHeight: 17, marginTop: 2 }} numberOfLines={2}>
+              {club.description}
+            </Text>
+          )}
+          {typeof followers === 'number' && (
+            <Text style={{ color: colors.mutedLight, fontSize: 12, marginTop: 4 }}>
+              {followers} {followers === 1 ? 'follower' : 'followers'}
+            </Text>
+          )}
+        </View>
+        {isOwn ? (
+          <View style={{ backgroundColor: colors.tint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
+            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>Your club</Text>
+          </View>
+        ) : (
+          <View style={{ alignItems: 'flex-end' }}>
+            <Button
+              label={isFollowing ? 'Following' : 'Follow'}
+              size="sm"
+              variant={isFollowing ? 'secondary' : 'primary'}
+              onPress={onToggleFollow}
+              style={{ minWidth: 92 }}
+            />
+            {onMessage && (
+              <IconButton
+                icon="message"
+                label={`Message ${club.name}`}
+                size={32}
+                variant="soft"
+                onPress={onMessage}
+                style={{ marginTop: 8 }}
+              />
+            )}
+          </View>
+        )}
+      </View>
+    </Card>
+  );
+}

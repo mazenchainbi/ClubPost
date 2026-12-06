@@ -128,21 +128,21 @@ if (insertError) {
 
   return (
     <KeyboardAvoidingView
-      className="flex-1 bg-[#FAF7F2] px-5 pt-8"
+      className="flex-1 bg-[#F6F9FF] px-5 pt-8"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <View className="flex-row items-center justify-between mb-6">
         <Pressable onPress={() => router.back()} disabled={busy} hitSlop={10}>
-          <Text className="text-[#8A8A8A] text-base">Cancel</Text>
+          <Text className="text-[#667799] text-base">Cancel</Text>
         </Pressable>
 
-        <Text className="text-lg font-bold text-[#3D3D3D]">New post</Text>
+        <Text className="text-lg font-bold text-[#142B59]">New post</Text>
 
         <Pressable
           onPress={publish}
           disabled={!canSubmit}
           className={`px-5 py-2 rounded-full min-w-[68px] items-center ${
-            canSubmit ? 'bg-[#C56A53]' : 'bg-[#E3C4BB]'
+            canSubmit ? 'bg-[#1769F5]' : 'bg-[#A9C3F7]'
           }`}
         >
           {saving ? (
@@ -165,26 +165,26 @@ if (insertError) {
           keyboardShouldPersistTaps="handled"
           contentContainerStyle={{ paddingBottom: 48 }}
         >
-          <Text className="text-[#8A8A8A] mb-3">Posting as {myClub.name}</Text>
+          <Text className="text-[#667799] mb-3">Posting as {myClub.name}</Text>
 
           {/* 1. Image first */}
           {imageUri ? (
             <View className="mb-4">
               <Image
                 source={{ uri: imageUri }}
-                className="w-full h-80 rounded-2xl bg-[#EFEAE3]"
+                className="w-full h-80 rounded-2xl bg-[#EAF1FF]"
                 resizeMode="cover"
               />
               <View className="flex-row justify-end gap-5 mt-2">
                 <Pressable onPress={pickImage} disabled={busy} hitSlop={8}>
-                  <Text className="text-[#C56A53] font-semibold text-sm">Change photo</Text>
+                  <Text className="text-[#1769F5] font-semibold text-sm">Change photo</Text>
                 </Pressable>
                 <Pressable
                   onPress={() => setImageUri(null)}
                   disabled={busy}
                   hitSlop={8}
                 >
-                  <Text className="text-[#8A8A8A] font-semibold text-sm">Remove</Text>
+                  <Text className="text-[#667799] font-semibold text-sm">Remove</Text>
                 </Pressable>
               </View>
             </View>
@@ -192,15 +192,15 @@ if (insertError) {
             <Pressable
               onPress={pickImage}
               disabled={busy}
-              className="w-full h-52 bg-white border border-dashed border-[#D8CFC4] rounded-2xl items-center justify-center mb-4 active:bg-[#F3EEE8]"
+              className="w-full h-52 bg-white border border-dashed border-[#B7CCF5] rounded-2xl items-center justify-center mb-4 active:bg-[#EAF1FF]"
             >
               {pickingImage ? (
-                <ActivityIndicator color="#C56A53" />
+                <ActivityIndicator color="#1769F5" />
               ) : (
                 <>
                   <Text className="text-3xl mb-2">📷</Text>
-                  <Text className="text-[#3D3D3D] font-semibold text-base">Add a photo</Text>
-                  <Text className="text-[#8A8A8A] text-xs mt-1">
+                  <Text className="text-[#142B59] font-semibold text-base">Add a photo</Text>
+                  <Text className="text-[#667799] text-xs mt-1">
                     Tap to choose from your gallery
                   </Text>
                 </>
@@ -214,13 +214,13 @@ if (insertError) {
             onChangeText={setContent}
             editable={!busy}
             placeholder="Write a description..."
-            placeholderTextColor="#8A8A8A"
+            placeholderTextColor="#667799"
             multiline
             maxLength={2000}
             textAlignVertical="top"
-            className="bg-white border border-[#E8E1D9] rounded-2xl p-4 text-base text-[#3D3D3D] h-36"
+            className="bg-white border border-[#E4EBF7] rounded-2xl p-4 text-base text-[#142B59] h-36"
           />
-          <Text className="text-right text-[#8A8A8A] text-xs mt-1">
+          <Text className="text-right text-[#667799] text-xs mt-1">
             {content.length}/2000
           </Text>
 

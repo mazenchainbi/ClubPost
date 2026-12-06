@@ -22,7 +22,7 @@ type University = { id: number; name: string; avatar_url: string | null };
 type Result = { status: 'approved' | 'pending' | 'rejected' | 'duplicate' | 'invalid'; message: string };
 
 const inputClass =
-  'bg-white border border-[#E8E1D9] rounded-2xl px-4 py-3 text-base text-[#3D3D3D] mb-4';
+  'bg-white border border-[#E4EBF7] rounded-2xl px-4 py-3 text-base text-[#142B59] mb-4';
 
 export default function CreateClubScreen() {
   const router = useRouter();
@@ -146,7 +146,7 @@ export default function CreateClubScreen() {
 
   return (
     <KeyboardAvoidingView
-      className="flex-1 bg-[#FAF7F2]"
+      className="flex-1 bg-[#F6F9FF]"
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
       <ScrollView
@@ -160,8 +160,8 @@ export default function CreateClubScreen() {
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
-        <Text className="text-3xl font-bold text-[#3D3D3D]">Register your club</Text>
-        <Text className="text-[#8A8A8A] text-base mt-1 mb-6">
+        <Text className="text-3xl font-bold text-[#142B59]">Register your club</Text>
+        <Text className="text-[#667799] text-base mt-1 mb-6">
           We check that your club is real and not already registered.
         </Text>
 
@@ -173,36 +173,36 @@ export default function CreateClubScreen() {
           </View>
         )}
 
-        <Text className="text-[#4A4A4A] font-semibold text-sm mb-2">Club name</Text>
+        <Text className="text-[#142B59] font-semibold text-sm mb-2">Club name</Text>
         <TextInput
           value={name}
           onChangeText={setName}
           placeholder="e.g. Robotics Club"
-          placeholderTextColor="#8A8A8A"
+          placeholderTextColor="#667799"
           maxLength={80}
           className={inputClass}
         />
 
-        <Text className="text-[#4A4A4A] font-semibold text-sm mb-2">University</Text>
+        <Text className="text-[#142B59] font-semibold text-sm mb-2">University</Text>
         <Pressable
           onPress={() => setPickerOpen(true)}
-          className="flex-row items-center bg-white border border-[#E8E1D9] rounded-2xl px-4 py-3 mb-4"
+          className="flex-row items-center bg-white border border-[#E4EBF7] rounded-2xl px-4 py-3 mb-4"
         >
           <Text
-            className={`text-base flex-1 ${selectedUni ? 'text-[#3D3D3D] font-semibold' : 'text-[#8A8A8A]'}`}
+            className={`text-base flex-1 ${selectedUni ? 'text-[#142B59] font-semibold' : 'text-[#667799]'}`}
             numberOfLines={1}
           >
             {selectedUni ? selectedUni.name : 'Select a university'}
           </Text>
-          <Text className="text-[#C56A53] text-lg ml-3">▾</Text>
+          <Text className="text-[#1769F5] text-lg ml-3">▾</Text>
         </Pressable>
 
-        <Text className="text-[#4A4A4A] font-semibold text-sm mb-2">Description</Text>
+        <Text className="text-[#142B59] font-semibold text-sm mb-2">Description</Text>
         <TextInput
           value={description}
           onChangeText={setDescription}
           placeholder="What does your club do?"
-          placeholderTextColor="#8A8A8A"
+          placeholderTextColor="#667799"
           multiline
           maxLength={500}
           textAlignVertical="top"
@@ -210,14 +210,14 @@ export default function CreateClubScreen() {
           className={`${inputClass} h-28`}
         />
 
-        <Text className="text-[#4A4A4A] font-semibold text-sm mb-2">
+        <Text className="text-[#142B59] font-semibold text-sm mb-2">
           Facebook page (optional, but helps approval)
         </Text>
         <TextInput
           value={facebook}
           onChangeText={setFacebook}
           placeholder="facebook.com/yourclub"
-          placeholderTextColor="#8A8A8A"
+          placeholderTextColor="#667799"
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
@@ -225,14 +225,14 @@ export default function CreateClubScreen() {
           className={inputClass}
         />
 
-        <Text className="text-[#4A4A4A] font-semibold text-sm mb-2">
+        <Text className="text-[#142B59] font-semibold text-sm mb-2">
           Instagram account (optional, but helps approval)
         </Text>
         <TextInput
           value={instagram}
           onChangeText={setInstagram}
           placeholder="instagram.com/yourclub"
-          placeholderTextColor="#8A8A8A"
+          placeholderTextColor="#667799"
           autoCapitalize="none"
           autoCorrect={false}
           keyboardType="url"
@@ -252,7 +252,7 @@ export default function CreateClubScreen() {
         )}
 
         {!canSubmit && !submitting && missing.length > 0 && (
-          <Text className="text-center text-[#8A8A8A] text-sm mb-3">
+          <Text className="text-center text-[#667799] text-sm mb-3">
             Still needed: {missing.join(', ')}
           </Text>
         )}
@@ -260,7 +260,7 @@ export default function CreateClubScreen() {
         <Pressable
           onPress={submit}
           disabled={!canSubmit}
-          className={`items-center py-4 rounded-full ${canSubmit ? 'bg-[#C56A53]' : 'bg-[#E3C4BB]'}`}
+          className={`items-center py-4 rounded-full ${canSubmit ? 'bg-[#1769F5]' : 'bg-[#A9C3F7]'}`}
         >
           {submitting ? (
             <View className="flex-row items-center">
@@ -272,13 +272,13 @@ export default function CreateClubScreen() {
           )}
         </Pressable>
         {submitting && (
-          <Text className="text-center text-[#8A8A8A] text-sm mt-3">
+          <Text className="text-center text-[#667799] text-sm mt-3">
             Our AI is searching the web for your club. This can take up to a minute.
           </Text>
         )}
 
         <Pressable onPress={backToStudent} disabled={submitting} className="items-center mt-6 py-2">
-          <Text className="text-[#8A8A8A] text-sm underline">I'm not a club — continue as a student</Text>
+          <Text className="text-[#667799] text-sm underline">I'm not a club — continue as a student</Text>
         </Pressable>
       </ScrollView>
 
@@ -286,15 +286,15 @@ export default function CreateClubScreen() {
       <Modal visible={pickerOpen} transparent animationType="fade" onRequestClose={() => setPickerOpen(false)}>
         <Pressable className="flex-1 bg-black/40 justify-start pt-24 px-6" onPress={() => setPickerOpen(false)}>
           <Pressable className="bg-white rounded-3xl pt-4 pb-2 max-h-[65%]" onPress={() => {}}>
-            <View className="flex-row items-center bg-[#FAF7F2] border border-[#E8E1D9] rounded-2xl px-4 mx-4 mb-2">
-              <Text className="text-[#8A8A8A] mr-2">🔍</Text>
+            <View className="flex-row items-center bg-[#F6F9FF] border border-[#E4EBF7] rounded-2xl px-4 mx-4 mb-2">
+              <Text className="text-[#667799] mr-2">🔍</Text>
               <TextInput
                 value={uniSearch}
                 onChangeText={setUniSearch}
                 placeholder="Search university..."
-                placeholderTextColor="#8A8A8A"
+                placeholderTextColor="#667799"
                 autoCorrect={false}
-                className="flex-1 py-3 text-base text-[#3D3D3D]"
+                className="flex-1 py-3 text-base text-[#142B59]"
               />
             </View>
             <FlatList
@@ -308,16 +308,16 @@ export default function CreateClubScreen() {
                     setPickerOpen(false);
                     setUniSearch('');
                   }}
-                  className="flex-row items-center px-5 py-3 active:bg-[#F3EEE8]"
+                  className="flex-row items-center px-5 py-3 active:bg-[#EAF1FF]"
                 >
                   <View className="mr-3">
                     <Avatar url={item.avatar_url} name={item.name} size={40} />
                   </View>
-                  <Text className="text-base flex-1 text-[#3D3D3D]">{item.name}</Text>
+                  <Text className="text-base flex-1 text-[#142B59]">{item.name}</Text>
                 </Pressable>
               )}
               ListEmptyComponent={
-                <Text className="text-center text-[#8A8A8A] py-6">No university matches your search.</Text>
+                <Text className="text-center text-[#667799] py-6">No university matches your search.</Text>
               }
             />
           </Pressable>
