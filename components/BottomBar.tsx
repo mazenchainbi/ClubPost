@@ -1,7 +1,6 @@
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
-import type { BottomTabBarProps } from '@react-navigation/bottom-tabs';
 import { useUser } from '@clerk/expo';
 import Icon, { type IconName } from './ui/Icon';
 import Avatar from './Avatar';
@@ -14,6 +13,13 @@ const TABS: Record<string, { label: string; icon: IconName }> = {
   profile: { label: 'Profile', icon: 'user' },
 };
 
+// Minimal shape of what the tab navigator passes to a custom tab bar.
+// (Declared locally so we don't depend on @react-navigation packages directly.)
+type BarProps = {
+  state: { index: number; routes: { key: string; name: string; params?: object }[] };
+  navigation?: any;
+};
+
 // Where each tab lives. Used when the router doesn't hand us a `navigation` object.
 const HREFS: Record<string, string> = {
   index: '/(tabs)',
@@ -23,7 +29,7 @@ const HREFS: Record<string, string> = {
 };
 
 // Custom bottom navigation matching the ClubPost design (replaces the native tab bar).
-export default function BottomBar({ state, navigation }: BottomTabBarProps) {
+export default function BottomBar({ state, navigation }: BarProps) {
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useUser();
