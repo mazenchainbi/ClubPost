@@ -11,6 +11,7 @@ import Avatar from './Avatar';
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Home', icon: 'home' },
   clubs: { label: 'Clubs', icon: 'users' },
+  activities: { label: 'Activities', icon: 'activity' },
   messages: { label: 'Messages', icon: 'message' },
   profile: { label: 'Profile', icon: 'user' },
 };
@@ -23,6 +24,7 @@ type BarProps = {
 const HREFS: Record<string, string> = {
   index: '/(tabs)',
   clubs: '/(tabs)/clubs',
+  activities: '/(tabs)/activities',
   messages: '/(tabs)/messages',
   profile: '/(tabs)/profile',
 };
