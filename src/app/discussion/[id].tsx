@@ -1,8 +1,8 @@
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
-  Alert,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -49,6 +49,8 @@ export default function DiscussionDetailScreen() {
   const [sending, setSending] = useState(false);
   const [voting, setVoting] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [optionsMode, setOptionsMode] = useState<'actions' | 'delete' | null>(null);
+  const [deleting, setDeleting] = useState(false);
 
   const load = useCallback(async () => {
     if (!Number.isFinite(discussionId) || discussionId <= 0) {
@@ -190,44 +192,42 @@ export default function DiscussionDetailScreen() {
 
   const showDiscussionActions = () => {
     if (!isOwner || !discussion || !user?.id) return;
-    Alert.alert('Discussion options', undefined, [
-      { text: 'Cancel', style: 'cancel' },
-      {
-        text: 'Edit discussion',
-        onPress: () => router.push({ pathname: '/create-discussion', params: { id: String(discussion.id) } }),
-      },
-      {
-        text: 'Delete discussion',
-        style: 'destructive',
-        onPress: () =>
-          Alert.alert('Delete discussion?', 'Its comments and votes will also be deleted.', [
-            { text: 'Cancel', style: 'cancel' },
-            {
-              text: 'Delete',
-              style: 'destructive',
-              onPress: async () => {
-                const { data, error: deleteError } = await supabase
-                  .from('discussions')
-                  .delete()
-                  .eq('id', discussion.id)
-                  .eq('author_id', user.id)
-                  .select('id')
-                  .maybeSingle();
-                if (deleteError || !data) {
-                  setError(deleteError?.message ?? 'This discussion could not be deleted. Check the ownership policy in Supabase.');
-                  return;
-                }
-                router.replace('/(tabs)');
-              },
-            },
-          ]),
-      },
-    ]);
+    setOptionsMode('actions');
+  };
+
+  const editDiscussion = () => {
+    if (!discussion) return;
+    setOptionsMode(null);
+    router.push({ pathname: '/create-discussion', params: { id: String(discussion.id) } });
+  };
+
+  const deleteDiscussion = async () => {
+    if (!discussion || !user?.id || deleting) return;
+    setDeleting(true);
+
+    const { data, error: deleteError } = await supabase
+      .from('discussions')
+      .delete()
+      .eq('id', discussion.id)
+      .eq('author_id', user.id)
+      .select('id')
+      .maybeSingle();
+
+    setDeleting(false);
+    if (deleteError || !data) {
+      setOptionsMode(null);
+      setError(deleteError?.message ?? 'This discussion could not be deleted. Check the ownership policy in Supabase.');
+      return;
+    }
+
+    setOptionsMode(null);
+    router.replace('/(tabs)');
   };
 
   const topPad = Platform.OS === 'android' ? insets.top + 8 : insets.top + 4;
 
   return (
+    <>
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.bg, paddingTop: topPad }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -243,14 +243,14 @@ export default function DiscussionDetailScreen() {
             hitSlop={10}
             accessibilityRole="button"
             accessibilityLabel="Discussion options"
-            style={({ pressed }) => ({
+            android_ripple={{ color: colors.tintStrong, borderless: true }}
+            style={{
               width: 36,
               height: 36,
               borderRadius: 18,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: pressed ? colors.tint : 'transparent',
-            })}
+            }}
           >
             <Icon name="more-horizontal" size={22} color={colors.muted} />
           </Pressable>
@@ -354,5 +354,181 @@ export default function DiscussionDetailScreen() {
         </>
       )}
     </KeyboardAvoidingView>
+
+    <Modal
+      visible={optionsMode !== null}
+      transparent
+      animationType="fade"
+      statusBarTranslucent
+      onRequestClose={() => setOptionsMode(null)}
+    >
+      <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(13, 27, 54, 0.46)' }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Close discussion options"
+          onPress={() => setOptionsMode(null)}
+          style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
+        />
+
+        <View
+          accessibilityViewIsModal
+          style={{
+            backgroundColor: colors.surface,
+            borderTopLeftRadius: 28,
+            borderTopRightRadius: 28,
+            paddingHorizontal: 20,
+            paddingTop: 12,
+            paddingBottom: Math.max(insets.bottom, 16) + 8,
+            borderWidth: 1,
+            borderColor: colors.border,
+            shadowColor: '#102B5C',
+            shadowOpacity: 0.16,
+            shadowRadius: 22,
+            shadowOffset: { width: 0, height: -6 },
+            elevation: 24,
+          }}
+        >
+          <View style={{ width: 38, height: 4, borderRadius: 2, backgroundColor: colors.border, alignSelf: 'center', marginBottom: 20 }} />
+
+          {optionsMode === 'actions' ? (
+            <>
+              <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 18 }}>
+                <View style={{ width: 44, height: 44, borderRadius: 15, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+                  <Icon name="more-horizontal" size={23} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.navy, fontSize: 19, fontWeight: '800', letterSpacing: -0.2 }}>Discussion options</Text>
+                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: 3 }}>Manage the discussion you created</Text>
+                </View>
+                <Pressable
+                  onPress={() => setOptionsMode(null)}
+                  hitSlop={10}
+                  accessibilityRole="button"
+                  accessibilityLabel="Close"
+                  style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}
+                >
+                  <Icon name="x" size={17} color={colors.muted} />
+                </Pressable>
+              </View>
+
+              <Pressable
+                onPress={editDiscussion}
+                accessibilityRole="button"
+                accessibilityLabel="Edit discussion"
+                android_ripple={{ color: colors.tintStrong }}
+                style={{
+                  width: '100%',
+                  minHeight: 76,
+                  alignSelf: 'stretch',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                  borderRadius: 18,
+                  backgroundColor: colors.bg,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  marginBottom: 10,
+                  overflow: 'hidden',
+                }}
+              >
+                <View style={{ width: 46, height: 46, flexShrink: 0, borderRadius: 15, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginRight: 13 }}>
+                  <Icon name="edit" size={20} color={colors.primary} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: colors.navy, fontSize: 15, fontWeight: '800' }}>Edit discussion</Text>
+                  <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3 }}>Change the title, topic or description</Text>
+                </View>
+                <Icon name="chevron-right" size={20} color={colors.mutedLight} />
+              </Pressable>
+
+              <Pressable
+                onPress={() => setOptionsMode('delete')}
+                accessibilityRole="button"
+                accessibilityLabel="Delete discussion"
+                android_ripple={{ color: '#FCE2E3' }}
+                style={{
+                  width: '100%',
+                  minHeight: 76,
+                  alignSelf: 'stretch',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                  borderRadius: 18,
+                  backgroundColor: '#FFF8F8',
+                  borderWidth: 1,
+                  borderColor: '#F8E2E3',
+                  overflow: 'hidden',
+                }}
+              >
+                <View style={{ width: 46, height: 46, flexShrink: 0, borderRadius: 15, backgroundColor: colors.dangerBg, alignItems: 'center', justifyContent: 'center', marginRight: 13 }}>
+                  <Icon name="trash" size={20} color={colors.danger} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '800' }}>Delete discussion</Text>
+                  <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3 }}>Remove this discussion permanently</Text>
+                </View>
+                <Icon name="chevron-right" size={20} color="#D79A9D" />
+              </Pressable>
+
+              <Pressable
+                onPress={() => setOptionsMode(null)}
+                accessibilityRole="button"
+                android_ripple={{ color: colors.tintStrong }}
+                style={{
+                  width: '100%',
+                  height: 50,
+                  alignSelf: 'stretch',
+                  borderRadius: 16,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  backgroundColor: colors.bg,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  marginTop: 14,
+                  overflow: 'hidden',
+                }}
+              >
+                <Text style={{ color: colors.navy, fontSize: 14, fontWeight: '800' }}>Cancel</Text>
+              </Pressable>
+            </>
+          ) : (
+            <>
+              <View style={{ alignItems: 'center', paddingTop: 4, paddingBottom: 18 }}>
+                <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: colors.dangerBg, alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
+                  <Icon name="trash" size={25} color={colors.danger} />
+                </View>
+                <Text style={{ color: colors.navy, fontSize: 19, fontWeight: '800', textAlign: 'center' }}>Delete this discussion?</Text>
+                <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 8, maxWidth: 290 }}>
+                  This will permanently remove the discussion, including its comments and votes. This action cannot be undone.
+                </Text>
+              </View>
+
+              <Pressable
+                onPress={deleteDiscussion}
+                disabled={deleting}
+                accessibilityRole="button"
+                android_ripple={{ color: '#C9343C' }}
+                style={{ height: 52, width: '100%', borderRadius: 16, backgroundColor: colors.danger, alignSelf: 'stretch', alignItems: 'center', justifyContent: 'center', flexDirection: 'row', opacity: deleting ? 0.7 : 1, overflow: 'hidden' }}
+              >
+                {deleting ? <ActivityIndicator color={colors.white} /> : <Icon name="trash" size={18} color={colors.white} />}
+                <Text style={{ color: colors.white, fontSize: 14, fontWeight: '800', marginLeft: 9 }}>{deleting ? 'Deleting...' : 'Delete discussion'}</Text>
+              </Pressable>
+              <Pressable
+                onPress={() => setOptionsMode('actions')}
+                disabled={deleting}
+                accessibilityRole="button"
+                android_ripple={{ color: colors.tintStrong }}
+                style={{ height: 48, width: '100%', alignSelf: 'stretch', borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, marginTop: 10, overflow: 'hidden' }}
+              >
+                <Text style={{ color: colors.navy, fontSize: 14, fontWeight: '700' }}>Go back</Text>
+              </Pressable>
+            </>
+          )}
+        </View>
+      </View>
+    </Modal>
+    </>
   );
 }

@@ -132,9 +132,9 @@ export default function HomeScreen() {
       {myClub?.status === 'pending' && (
         <Banner kind="notice">{`${myClub.name} is under review. You'll be able to post once it's approved.`}</Banner>
       )}
-      {(activeFeed === 'posts' ? errorMsg : discussionsError) && (
-        <Banner>{activeFeed === 'posts' ? errorMsg : discussionsError}</Banner>
-      )}
+      {(activeFeed === 'posts' ? errorMsg : discussionsError) ? (
+        <Banner children={(activeFeed === 'posts' ? errorMsg : discussionsError) ?? ''} />
+      ) : null}
 
       <PromoBanner onBrowse={browseClubs} />
 
@@ -170,8 +170,14 @@ export default function HomeScreen() {
                   </View>
                   <Text
                     numberOfLines={2}
+                    ellipsizeMode="tail"
                     style={{
-                      alignSelf: 'stretch',
+                      // Keep the label within the logo width. The first tile is pulled
+                      // slightly left to align its image with the screen margin, so a
+                      // full-width label would otherwise be clipped by the ScrollView.
+                      width: CLUB_LOGO,
+                      maxWidth: CLUB_LOGO,
+                      alignSelf: 'center',
                       marginTop: 8,
                       paddingHorizontal: 0,
                       fontSize: 13,
@@ -207,7 +213,7 @@ export default function HomeScreen() {
 
   return (
     <Screen padded={false}>
-      <FlatList
+      <FlatList<Post | Discussion>
         data={activeFeed === 'posts' ? posts : discussions}
         extraData={activeFeed}
         keyExtractor={(item) => item.id.toString()}
