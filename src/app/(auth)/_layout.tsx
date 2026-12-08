@@ -1,8 +1,10 @@
+import { useTheme } from '../../../lib/theme-context';
 import { Redirect, Stack } from 'expo-router'
 import { useAuth } from '@clerk/expo'
-import { colors } from '../../../lib/theme'
+
 
 export default function AuthLayout() {
+  const { colors } = useTheme();
   
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false })
 

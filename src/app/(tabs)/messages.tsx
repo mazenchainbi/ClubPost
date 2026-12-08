@@ -1,3 +1,4 @@
+import { useTheme } from '../../../lib/theme-context';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -12,7 +13,7 @@ import Banner from '../../../components/ui/Banner';
 import EmptyState from '../../../components/ui/EmptyState';
 import IconButton from '../../../components/ui/IconButton';
 import { timeAgo } from '../../../lib/time';
-import { colors, shadows } from '../../../lib/theme';
+
 
 type ConversationRow = {
   id: number;
@@ -27,6 +28,7 @@ type ConversationRow = {
 const ConversationSeparator = () => <View style={{ height: 14 }} />;
 
 export default function MessagesScreen() {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const supabase = useSupabase();
   const { user } = useUser();

@@ -1,8 +1,9 @@
+import { useTheme } from '../../lib/theme-context';
 import { useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useApp, Role } from '../../lib/app-context';
-import { colors, radii, shadows, type as t } from '../../lib/theme';
+import { radii } from '../../lib/theme';
 import Banner from '../../components/ui/Banner';
 import FadeIn from '../../components/ui/FadeIn';
 import Icon from '../../components/ui/Icon';
@@ -25,6 +26,7 @@ function RoleOption({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const { colors, shadows } = useTheme();
   return (
     <PressableScale
       onPress={onPress}
@@ -74,6 +76,7 @@ function RoleOption({
 }
 
 export default function OnboardingScreen() {
+  const { type: t } = useTheme();
   const router = useRouter();
   const { chooseRole } = useApp();
   const [saving, setSaving] = useState<Role | null>(null);

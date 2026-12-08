@@ -1,8 +1,9 @@
+import { useTheme } from '../lib/theme-context';
 import { Pressable, Text, View } from 'react-native';
 import Avatar from './Avatar';
 import Card from './ui/Card';
 import Icon from './ui/Icon';
-import { colors } from '../lib/theme';
+
 import { timeAgo } from '../lib/time';
 import type { Discussion } from '../lib/use-discussions';
 
@@ -17,6 +18,7 @@ function VoteControl({
   disabled: boolean;
   onVote: (vote: -1 | 1) => void;
 }) {
+  const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', borderRadius: 999, backgroundColor: colors.tint, paddingHorizontal: 7, paddingVertical: 4 }}>
       <Pressable
@@ -59,6 +61,7 @@ export default function DiscussionCard({
   onVote: (discussionId: number, value: -1 | 1) => void;
   onPress: (discussionId: number) => void;
 }) {
+  const { colors } = useTheme();
   return (
     <View style={{ marginBottom: 14 }}>
       <Card padding={15}>

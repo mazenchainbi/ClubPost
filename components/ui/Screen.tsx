@@ -1,7 +1,8 @@
+import { useTheme } from '../../lib/theme-context';
 import type { ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { colors, SCREEN_PADDING } from '../../lib/theme';
+import { SCREEN_PADDING } from '../../lib/theme';
 
 // Standard screen container: background + status-bar safe area + horizontal padding.
 export default function Screen({
@@ -15,6 +16,7 @@ export default function Screen({
   safeTop?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors } = useTheme();
   const insets = useSafeAreaInsets();
   return (
     <View

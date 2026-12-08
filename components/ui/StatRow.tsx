@@ -1,11 +1,13 @@
+import { useTheme } from '../../lib/theme-context';
 import { Text, View } from 'react-native';
 import Card from './Card';
-import { colors } from '../../lib/theme';
+
 
 export type Stat = { value: string | number; label: string };
 
 // Card with 1–4 statistics separated by hairlines.
 export default function StatRow({ stats }: { stats: Stat[] }) {
+  const { colors } = useTheme();
   return (
     <Card padding={0}>
       <View style={{ flexDirection: 'row' }}>

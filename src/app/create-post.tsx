@@ -1,3 +1,4 @@
+import { useTheme } from '../../lib/theme-context';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -7,7 +8,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
 import { useKeyboard } from '../../lib/use-keyboard';
-import { colors, radii, type as t } from '../../lib/theme';
+import { radii } from '../../lib/theme';
 import Avatar from '../../components/Avatar';
 import Banner from '../../components/ui/Banner';
 import Button from '../../components/ui/Button';
@@ -29,6 +30,7 @@ type EditablePost = {
 };
 
 export default function CreatePostScreen() {
+  const { colors, type: t } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const editPostId = params.id ? Number(params.id) : null;
@@ -306,7 +308,7 @@ export default function CreatePostScreen() {
                 backgroundColor: colors.surface,
                 borderWidth: 1.5,
                 borderStyle: 'dashed',
-                borderColor: '#B7CCF5',
+                borderColor: colors.border,
                 borderRadius: radii.lg,
               }}
               contentStyle={({ pressed }) => ({

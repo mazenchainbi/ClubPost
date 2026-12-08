@@ -1,7 +1,8 @@
+import { useTheme } from '../../lib/theme-context';
 import { useEffect, useRef } from 'react';
 import { Animated, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 import Card from './Card';
-import { colors } from '../../lib/theme';
+
 
 // Pulsing placeholder block shown while content loads (nicer than a lone spinner).
 export function Skeleton({
@@ -15,6 +16,7 @@ export function Skeleton({
   radius?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors } = useTheme();
   const opacity = useRef(new Animated.Value(0.55)).current;
 
   useEffect(() => {

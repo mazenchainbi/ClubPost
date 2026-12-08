@@ -1,3 +1,4 @@
+import { useTheme } from '../../../lib/theme-context';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -8,12 +9,11 @@ import { usePosts } from '../../../lib/use-posts';
 import { useStartChat } from '../../../lib/use-start-chat';
 import { useFollowerCounts } from '../../../lib/use-follower-counts';
 import { getClubCover } from '../../../lib/images';
-import { colors, shadows, type as t } from '../../../lib/theme';
+
 import Avatar from '../../../components/Avatar';
 import PostCard from '../../../components/PostCard';
 import Banner from '../../../components/ui/Banner';
 import Button from '../../../components/ui/Button';
-import Card from '../../../components/ui/Card';
 import CoverImage from '../../../components/ui/CoverImage';
 import EmptyState from '../../../components/ui/EmptyState';
 import Icon from '../../../components/ui/Icon';
@@ -36,6 +36,7 @@ const COVER_HEIGHT = 210;
 const LOGO_SIZE = 84;
 
 export default function ClubDetailsScreen() {
+  const { colors, shadows, type: t } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const supabase = useSupabase();

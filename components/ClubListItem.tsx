@@ -1,9 +1,10 @@
+import { useTheme } from '../lib/theme-context';
 import { Text, View } from 'react-native';
 import Avatar from './Avatar';
 import Card from './ui/Card';
 import Button from './ui/Button';
 import IconButton from './ui/IconButton';
-import { colors } from '../lib/theme';
+
 
 export type ClubSummary = { id: number; name: string; description: string | null; avatar_url: string | null };
 
@@ -25,6 +26,7 @@ export default function ClubListItem({
   onToggleFollow: () => void;
   onMessage?: () => void;
 }) {
+  const { colors } = useTheme();
   return (
     <Card onPress={onPress} padding={14} style={{ marginBottom: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>

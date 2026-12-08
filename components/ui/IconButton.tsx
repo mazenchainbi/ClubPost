@@ -1,6 +1,7 @@
+import { useTheme } from '../../lib/theme-context';
 import { Pressable, type StyleProp, type ViewStyle } from 'react-native';
 import Icon, { type IconName } from './Icon';
-import { colors, shadows } from '../../lib/theme';
+
 
 // Round icon button. variant: 'white' (on images/headers), 'primary' (filled blue), 'soft' (tinted)
 export default function IconButton({
@@ -20,8 +21,9 @@ export default function IconButton({
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
-  const bg = variant === 'primary' ? colors.primary : variant === 'soft' ? colors.tint : 'rgba(255,255,255,0.94)';
-  const fg = variant === 'primary' ? '#fff' : variant === 'soft' ? colors.primary : colors.navy;
+  const { colors, shadows } = useTheme();
+  const bg = variant === 'primary' ? colors.primary : variant === 'soft' ? colors.tint : colors.surface;
+  const fg = variant === 'primary' ? colors.onPrimary : variant === 'soft' ? colors.primary : colors.navy;
   return (
     <Pressable
       onPress={onPress}

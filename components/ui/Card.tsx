@@ -1,7 +1,8 @@
+import { useTheme } from '../../lib/theme-context';
 import type { ReactNode } from 'react';
 import { View, type StyleProp, type ViewStyle } from 'react-native';
 import PressableScale from './PressableScale';
-import { colors, radii, shadows } from '../../lib/theme';
+import { radii } from '../../lib/theme';
 
 // White rounded card with subtle border + soft shadow. Pressable (with a smooth press) when onPress is given.
 export default function Card({
@@ -15,6 +16,7 @@ export default function Card({
   padding?: number;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors, shadows } = useTheme();
   const base: ViewStyle = {
     backgroundColor: colors.surface,
     borderRadius: radii.lg,

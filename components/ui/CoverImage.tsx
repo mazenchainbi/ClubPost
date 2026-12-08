@@ -1,8 +1,9 @@
+import { useTheme } from '../../lib/theme-context';
 import type { ReactNode } from 'react';
 import { View } from 'react-native';
 import AppImage, { type ImageSource } from './AppImage';
 import GradientBox from './GradientBox';
-import { colors } from '../../lib/theme';
+
 
 // Cover / hero image with a built-in gradient fallback, so it always looks finished.
 export default function CoverImage({
@@ -18,20 +19,21 @@ export default function CoverImage({
   radius?: number;
   children?: ReactNode;
 }) {
+  const { colors } = useTheme();
   return (
     <AppImage
       source={source}
       height={aspectRatio ? undefined : height}
       aspectRatio={aspectRatio}
       radius={radius}
-      backgroundColor={colors.navy}
+      backgroundColor={colors.heroBg}
       fallback={
         <>
           <GradientBox
             direction="diagonal"
             stops={[
               { offset: 0, color: colors.primary },
-              { offset: 1, color: colors.navy },
+              { offset: 1, color: colors.heroBg },
             ]}
           />
           {/* soft decorative circles */}

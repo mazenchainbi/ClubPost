@@ -1,3 +1,4 @@
+import { useTheme } from '../../lib/theme-context';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -6,7 +7,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
 import { useKeyboard } from '../../lib/use-keyboard';
-import { colors, radii, shadows, type as t } from '../../lib/theme';
+import { radii } from '../../lib/theme';
 import Avatar from '../../components/Avatar';
 import UniversityPicker, { type University } from '../../components/UniversityPicker';
 import Banner from '../../components/ui/Banner';
@@ -19,6 +20,7 @@ import TextField from '../../components/ui/TextField';
 type Result = { status: 'approved' | 'pending' | 'rejected' | 'duplicate' | 'invalid'; message: string };
 
 export default function CreateClubScreen() {
+  const { colors, shadows, type: t } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const supabase = useSupabase();

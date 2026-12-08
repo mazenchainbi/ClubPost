@@ -1,7 +1,8 @@
+import { useTheme } from '../../lib/theme-context';
 import { Text, View } from 'react-native';
 import Icon, { type IconName } from './Icon';
 import Button from './Button';
-import { colors, type as t } from '../../lib/theme';
+
 
 export default function EmptyState({
   icon,
@@ -16,6 +17,7 @@ export default function EmptyState({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const { colors, type: t } = useTheme();
   return (
     <View style={{ alignItems: 'center', paddingVertical: 40, paddingHorizontal: 12 }}>
       <View

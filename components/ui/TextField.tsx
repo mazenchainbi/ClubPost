@@ -1,6 +1,7 @@
+import { useTheme } from '../../lib/theme-context';
 import { useState } from 'react';
 import { Text, TextInput, View, type TextInputProps } from 'react-native';
-import { colors, radii } from '../../lib/theme';
+import { radii } from '../../lib/theme';
 
 // Labelled text input with a focus ring, optional hint and character counter.
 export default function TextField({
@@ -21,6 +22,7 @@ export default function TextField({
   /** Fixed height for multiline fields. */
   height?: number;
 }) {
+  const { colors } = useTheme();
   const [focused, setFocused] = useState(false);
 
   return (

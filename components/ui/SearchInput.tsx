@@ -1,6 +1,7 @@
+import { useTheme } from '../../lib/theme-context';
 import { Pressable, TextInput, View } from 'react-native';
 import Icon from './Icon';
-import { colors, radii, shadows } from '../../lib/theme';
+import { radii } from '../../lib/theme';
 
 export default function SearchInput({
   value,
@@ -15,6 +16,7 @@ export default function SearchInput({
   autoFocus?: boolean;
   flat?: boolean; // no shadow (used inside modals)
 }) {
+  const { colors, shadows } = useTheme();
   return (
     <View
       style={[

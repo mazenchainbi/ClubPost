@@ -1,7 +1,8 @@
+import { useTheme } from '../../lib/theme-context';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Icon, { type IconName } from './Icon';
-import { colors, radii, shadows } from '../../lib/theme';
+import { radii } from '../../lib/theme';
 
 type Variant = 'primary' | 'secondary' | 'soft' | 'light' | 'danger';
 type Size = 'sm' | 'md' | 'lg';
@@ -35,16 +36,17 @@ export default function Button({
   fullWidth?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
+  const { colors, shadows } = useTheme();
   const s = SIZES[size];
   const [pressed, setPressed] = useState(false);
   const isDisabled = disabled || loading;
 
   const palette = {
-    primary: { bg: colors.primary, pressed: colors.primaryPressed, fg: '#fff', border: colors.primary },
-    secondary: { bg: '#fff', pressed: colors.tint, fg: colors.primary, border: colors.primary },
+    primary: { bg: colors.primary, pressed: colors.primaryPressed, fg: colors.onPrimary, border: colors.primary },
+    secondary: { bg: colors.surface, pressed: colors.tint, fg: colors.primary, border: colors.primary },
     soft: { bg: colors.tint, pressed: colors.tintStrong, fg: colors.primary, border: colors.tint },
-    light: { bg: '#fff', pressed: colors.tint, fg: colors.navy, border: '#fff' },
-    danger: { bg: colors.dangerBg, pressed: '#FBDADB', fg: colors.danger, border: colors.dangerBg },
+    light: { bg: colors.surface, pressed: colors.tint, fg: colors.navy, border: colors.border },
+    danger: { bg: colors.dangerBg, pressed: colors.tint, fg: colors.danger, border: colors.dangerBg },
   }[variant];
 
   return (

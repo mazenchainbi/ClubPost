@@ -1,3 +1,4 @@
+import { useTheme } from '../../lib/theme-context';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -14,7 +15,7 @@ import {
 } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Icon from './Icon';
-import { colors, radii } from '../../lib/theme';
+import { radii } from '../../lib/theme';
 
 // Bottom sheet with an animated backdrop + slide. The backdrop is a sibling of the sheet
 // (not its parent), so taps and scrolling inside the sheet are never swallowed.
@@ -31,6 +32,7 @@ export default function BottomSheet({
   heightRatio?: number;
   children: ReactNode;
 }) {
+  const { colors } = useTheme();
   const { height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const progress = useRef(new Animated.Value(0)).current;

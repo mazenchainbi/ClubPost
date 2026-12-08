@@ -1,16 +1,18 @@
+import { useTheme } from '../lib/theme-context';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import Avatar from './Avatar';
 import BottomSheet from './ui/BottomSheet';
 import Icon from './ui/Icon';
 import SearchInput from './ui/SearchInput';
-import { colors } from '../lib/theme';
+
 
 export type University = { id: number; name: string; avatar_url: string | null };
 
 // One row of the list: logo tile, name, and a check (selected) or chevron.
 // Plain style objects + our own pressed state (no style callback), so layout can never be lost.
 function UniversityRow({ item, selected, onPress }: { item: University; selected: boolean; onPress: () => void }) {
+  const { colors } = useTheme();
   const [pressed, setPressed] = useState(false);
   return (
     <Pressable
@@ -48,7 +50,7 @@ function UniversityRow({ item, selected, onPress }: { item: University; selected
       </Text>
       {selected ? (
         <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
-          <Icon name="check" size={14} color="#fff" />
+          <Icon name="check" size={14} color={colors.onPrimary} />
         </View>
       ) : (
         <Icon name="chevron-right" size={18} color={colors.mutedLight} />
@@ -73,6 +75,7 @@ export default function UniversityPicker({
   onSelect: (uni: University) => void;
   loading?: boolean;
 }) {
+  const { colors } = useTheme();
   const [query, setQuery] = useState('');
 
   useEffect(() => {

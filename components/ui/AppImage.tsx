@@ -1,6 +1,7 @@
+import { useTheme } from '../../lib/theme-context';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, View, type DimensionValue, type ImageResizeMode, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
-import { colors } from '../../lib/theme';
+
 
 export type ImageSource = ImageSourcePropType | string | null | undefined;
 
@@ -28,7 +29,7 @@ export default function AppImage({
   resizeMode = 'cover',
   fallback,
   hideWhenMissing = false,
-  backgroundColor = colors.tint,
+  backgroundColor,
   style,
   children,
 }: {
@@ -44,6 +45,8 @@ export default function AppImage({
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
+  const { colors } = useTheme();
+  const resolvedBackgroundColor = backgroundColor ?? colors.tint;
   const resolved = normalize(source);
   const key = resolved && typeof resolved === 'object' && 'uri' in resolved ? resolved.uri : String(resolved);
   const [failed, setFailed] = useState(false);
@@ -58,7 +61,7 @@ export default function AppImage({
   return (
     <View
       style={[
-        { width: width ?? '100%', height, aspectRatio, borderRadius: radius, overflow: 'hidden', backgroundColor },
+        { width: width ?? '100%', height, aspectRatio, borderRadius: radius, overflow: 'hidden', backgroundColor: resolvedBackgroundColor },
         style,
       ]}
     >

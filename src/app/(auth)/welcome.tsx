@@ -1,3 +1,4 @@
+import { useTheme } from '../../../lib/theme-context';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -7,22 +8,24 @@ import ClubPostLogo from '../../../components/ui/ClubPostLogo';
 import Button from '../../../components/ui/Button';
 import { images } from '../../../lib/images';
 import { APP_NAME } from '../../../lib/config';
-import { colors } from '../../../lib/theme';
+
 
 export default function WelcomeScreen() {
+  const { resolvedMode, colors } = useTheme();
+  const isDark = resolvedMode === 'dark';
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const goToAuth = () => router.push('/(auth)/sign-in');
 
   return (
-    <View style={{ flex: 1, backgroundColor: colors.navy }}>
+    <View style={{ flex: 1, backgroundColor: isDark ? colors.bg : '#142B59' }}>
       {/* Base gradient: light blue → navy. Looks complete without any photo. */}
       <GradientBox
         stops={[
-          { offset: 0, color: '#F2F7FF' },
-          { offset: 0.38, color: '#D3E2FF' },
-          { offset: 0.72, color: '#2C5DC0' },
-          { offset: 1, color: colors.navy },
+          { offset: 0, color: isDark ? '#17263D' : '#F2F7FF' },
+          { offset: 0.38, color: isDark ? '#101C30' : '#D3E2FF' },
+          { offset: 0.72, color: isDark ? '#0D1728' : '#2C5DC0' },
+          { offset: 1, color: isDark ? colors.bg : '#142B59' },
         ]}
       />
 
@@ -34,10 +37,10 @@ export default function WelcomeScreen() {
             {/* fade the photo into the gradient at both ends */}
             <GradientBox
               stops={[
-                { offset: 0, color: '#D3E2FF', opacity: 1 },
-                { offset: 0.35, color: '#D3E2FF', opacity: 0 },
-                { offset: 0.65, color: colors.navy, opacity: 0 },
-                { offset: 1, color: colors.navy, opacity: 1 },
+                { offset: 0, color: isDark ? '#17263D' : '#D3E2FF', opacity: 1 },
+                { offset: 0.35, color: isDark ? '#17263D' : '#D3E2FF', opacity: 0 },
+                { offset: 0.65, color: isDark ? colors.bg : colors.navy, opacity: 0 },
+                { offset: 1, color: isDark ? colors.bg : colors.navy, opacity: 1 },
               ]}
             />
           </AppImage>

@@ -1,10 +1,11 @@
+import { useTheme } from '../../lib/theme-context';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../lib/supabase';
-import { colors } from '../../lib/theme';
+
 import Banner from '../../components/ui/Banner';
 import Button from '../../components/ui/Button';
 import TextField from '../../components/ui/TextField';
@@ -20,6 +21,7 @@ type EditableDiscussion = {
 };
 
 export default function CreateDiscussionScreen() {
+  const { colors } = useTheme();
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const editDiscussionId = params.id ? Number(params.id) : null;
@@ -180,7 +182,7 @@ export default function CreateDiscussionScreen() {
                     borderColor: active ? colors.primary : colors.border,
                   }}
                 >
-                  <Text style={{ color: active ? '#fff' : colors.muted, fontSize: 13, fontWeight: '700' }}>{item}</Text>
+                  <Text style={{ color: active ? colors.onPrimary : colors.muted, fontSize: 13, fontWeight: '700' }}>{item}</Text>
                 </Pressable>
               );
             })}

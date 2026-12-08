@@ -1,11 +1,13 @@
+import { useTheme } from '../../../lib/theme-context';
 import { useAuth } from '@clerk/expo';
 import { Redirect, Tabs } from 'expo-router';
 import { ActivityIndicator, View } from 'react-native';
 import { useApp } from '../../../lib/app-context';
 import BottomBar from '../../../components/BottomBar';
-import { colors } from '../../../lib/theme';
+
 
 export default function TabsLayout() {
+  const { colors } = useTheme();
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
   const { loading, role, myClub } = useApp();
 

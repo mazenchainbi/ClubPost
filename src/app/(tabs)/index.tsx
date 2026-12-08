@@ -1,3 +1,4 @@
+import { useTheme } from '../../../lib/theme-context';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -7,7 +8,7 @@ import { useApp } from '../../../lib/app-context';
 import { usePosts, type Post } from '../../../lib/use-posts';
 import { useDiscussions, type Discussion } from '../../../lib/use-discussions';
 import { images } from '../../../lib/images';
-import { colors, shadows, type as t } from '../../../lib/theme';
+
 import Avatar from '../../../components/Avatar';
 import PostCard from '../../../components/PostCard';
 import DiscussionCard from '../../../components/DiscussionCard';
@@ -29,6 +30,7 @@ const CLUB_TILE_W = CLUB_LOGO + CLUB_SLACK * 2;
 type ClubChip = { id: number; name: string; avatar_url: string | null };
 
 function PromoBanner({ onBrowse }: { onBrowse: () => void }) {
+  const { colors } = useTheme();
   return (
     <PressableScale
       onPress={onBrowse}
@@ -43,8 +45,8 @@ function PromoBanner({ onBrowse }: { onBrowse: () => void }) {
         {images.backgrounds.hero ? (
           <GradientBox
             stops={[
-              { offset: 0, color: colors.navy, opacity: 0.1 },
-              { offset: 1, color: colors.navy, opacity: 0.78 },
+              { offset: 0, color: colors.heroBg, opacity: 0.1 },
+              { offset: 1, color: colors.heroBg, opacity: 0.78 },
             ]}
           />
         ) : null}
@@ -56,7 +58,7 @@ function PromoBanner({ onBrowse }: { onBrowse: () => void }) {
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              backgroundColor: '#FFFFFF',
+              backgroundColor: colors.surface,
               borderRadius: 999,
               paddingVertical: 8,
               paddingHorizontal: 14,
@@ -72,6 +74,7 @@ function PromoBanner({ onBrowse }: { onBrowse: () => void }) {
 }
 
 export default function HomeScreen() {
+  const { resolvedMode, colors, shadows, type: t } = useTheme();
   const router = useRouter();
   const supabase = useSupabase();
   const { user } = useUser();
@@ -215,7 +218,9 @@ export default function HomeScreen() {
     <Screen padded={false}>
       <FlatList<Post | Discussion>
         data={activeFeed === 'posts' ? posts : discussions}
-        extraData={activeFeed}
+        // FlatList is a PureComponent; include the palette so visible cells and
+        // the header refresh immediately when Light/Dark/System changes.
+        extraData={`${activeFeed}:${resolvedMode}`}
         keyExtractor={(item) => item.id.toString()}
         showsVerticalScrollIndicator={false}
         initialNumToRender={4}
@@ -288,8 +293,8 @@ export default function HomeScreen() {
               backgroundColor: pressed ? colors.primaryPressed : 'transparent',
             })}
           >
-            <Icon name="plus" size={18} color="#fff" strokeWidth={2.6} />
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15, marginLeft: 8 }}>
+            <Icon name="plus" size={18} color={colors.onPrimary} strokeWidth={2.6} />
+            <Text style={{ color: colors.onPrimary, fontWeight: '700', fontSize: 15, marginLeft: 8 }}>
               {activeFeed === 'posts' ? 'New post' : 'New discussion'}
             </Text>
           </PressableScale>

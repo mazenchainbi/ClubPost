@@ -1,3 +1,4 @@
+import { useTheme } from '../../../lib/theme-context';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -5,7 +6,7 @@ import { useSupabase } from '../../../lib/supabase';
 import { useApp } from '../../../lib/app-context';
 import { useStartChat } from '../../../lib/use-start-chat';
 import { useFollowerCounts } from '../../../lib/use-follower-counts';
-import { colors, radii, shadows } from '../../../lib/theme';
+import { radii } from '../../../lib/theme';
 import Avatar from '../../../components/Avatar';
 import ClubListItem from '../../../components/ClubListItem';
 import UniversityPicker, { type University } from '../../../components/UniversityPicker';
@@ -20,6 +21,7 @@ import PressableScale from '../../../components/ui/PressableScale';
 type Club = { id: number; name: string; description: string | null; avatar_url: string | null };
 
 export default function ClubsScreen() {
+  const { colors, shadows } = useTheme();
   const supabase = useSupabase();
   const router = useRouter();
   const startChat = useStartChat();

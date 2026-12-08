@@ -1,3 +1,4 @@
+import { useTheme } from '../../../lib/theme-context';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -14,7 +15,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../../lib/supabase';
-import { colors, radii } from '../../../lib/theme';
+import { radii } from '../../../lib/theme';
 import { timeAgo } from '../../../lib/time';
 import Avatar from '../../../components/Avatar';
 import Banner from '../../../components/ui/Banner';
@@ -34,6 +35,7 @@ type Comment = {
 };
 
 export default function DiscussionDetailScreen() {
+  const { colors } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const supabase = useSupabase();
@@ -446,7 +448,7 @@ export default function DiscussionDetailScreen() {
                 onPress={() => setOptionsMode('delete')}
                 accessibilityRole="button"
                 accessibilityLabel="Delete discussion"
-                android_ripple={{ color: '#FCE2E3' }}
+                android_ripple={{ color: colors.dangerBg }}
                 style={{
                   width: '100%',
                   minHeight: 76,
@@ -456,9 +458,9 @@ export default function DiscussionDetailScreen() {
                   paddingHorizontal: 14,
                   paddingVertical: 12,
                   borderRadius: 18,
-                  backgroundColor: '#FFF8F8',
+                  backgroundColor: colors.dangerBg,
                   borderWidth: 1,
-                  borderColor: '#F8E2E3',
+                  borderColor: colors.dangerBg,
                   overflow: 'hidden',
                 }}
               >
@@ -469,7 +471,7 @@ export default function DiscussionDetailScreen() {
                   <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '800' }}>Delete discussion</Text>
                   <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3 }}>Remove this discussion permanently</Text>
                 </View>
-                <Icon name="chevron-right" size={20} color="#D79A9D" />
+                <Icon name="chevron-right" size={20} color={colors.danger} />
               </Pressable>
 
               <Pressable

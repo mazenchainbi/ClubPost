@@ -1,3 +1,4 @@
+import { useTheme } from '../../lib/theme-context';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -11,10 +12,11 @@ import ScreenHeader from '../../components/ui/ScreenHeader';
 import IconButton from '../../components/ui/IconButton';
 import EmptyState from '../../components/ui/EmptyState';
 import Banner from '../../components/ui/Banner';
-import { colors } from '../../lib/theme';
+
 
 // Clubs I follow (plus my own club, if I represent one).
 export default function MyClubsScreen() {
+  const { colors } = useTheme();
   const router = useRouter();
   const supabase = useSupabase();
   const startChat = useStartChat();

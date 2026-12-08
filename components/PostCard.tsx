@@ -1,10 +1,11 @@
+import { useTheme } from '../lib/theme-context';
 import { useEffect, useRef } from 'react';
 import { Alert, Animated, Pressable, Share, Text, View } from 'react-native';
 import Avatar from './Avatar';
 import AppImage from './ui/AppImage';
 import Icon from './ui/Icon';
 import Card from './ui/Card';
-import { colors } from '../lib/theme';
+
 import { timeAgo } from '../lib/time';
 import type { Post } from '../lib/use-posts';
 
@@ -19,6 +20,7 @@ function LikeButton({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const { colors } = useTheme();
   const scale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -45,9 +47,9 @@ function LikeButton({
         borderRadius: 999,
         paddingHorizontal: 12,
         paddingVertical: 7,
-        backgroundColor: liked ? '#FFF0F5' : '#F4F7FC',
+        backgroundColor: liked ? colors.likeBg : colors.tint,
         borderWidth: 1,
-        borderColor: liked ? '#F8D7E3' : colors.border,
+        borderColor: liked ? colors.likeBorder : colors.border,
         opacity: pressed ? 0.78 : disabled ? 0.55 : 1,
       })}
     >
@@ -81,6 +83,7 @@ export default function PostCard({
   onEditPost?: (postId: number) => void;
   onDeletePost?: (postId: number) => Promise<boolean> | boolean;
 }) {
+  const { colors } = useTheme();
   const share = () => {
     const clubName = item.club?.name ?? 'ClubPost';
     Share.share({ message: item.content ? `${clubName}: ${item.content}` : `New post from ${clubName} on ClubPost` }).catch(

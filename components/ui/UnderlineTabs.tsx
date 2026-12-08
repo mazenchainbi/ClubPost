@@ -1,6 +1,7 @@
+import { useTheme } from '../../lib/theme-context';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
-import { colors } from '../../lib/theme';
+
 
 // Tabs with an underline that slides to the selected tab.
 export default function UnderlineTabs<T extends string>({
@@ -12,6 +13,7 @@ export default function UnderlineTabs<T extends string>({
   value: T;
   onChange: (key: T) => void;
 }) {
+  const { colors } = useTheme();
   const [width, setWidth] = useState(0);
   const index = Math.max(0, tabs.findIndex((t) => t.key === value));
   const position = useRef(new Animated.Value(index)).current;

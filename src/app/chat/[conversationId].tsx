@@ -1,3 +1,4 @@
+import { useTheme } from '../../../lib/theme-context';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -15,7 +16,7 @@ import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
 import { useKeyboard } from '../../../lib/use-keyboard';
 import { clockTime, dayKey, dayLabel } from '../../../lib/time';
-import { colors, shadows } from '../../../lib/theme';
+
 import Avatar from '../../../components/Avatar';
 import Banner from '../../../components/ui/Banner';
 import Icon from '../../../components/ui/Icon';
@@ -36,6 +37,7 @@ type ChatItem =
 const GROUP_GAP_MS = 5 * 60 * 1000; // messages further apart than this start a new group
 
 export default function ChatScreen() {
+  const { colors, shadows } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboard();
@@ -273,14 +275,14 @@ export default function ChatScreen() {
                     backgroundColor: isMine ? colors.primary : colors.bubbleOther,
                   }}
                 >
-                  <Text style={{ fontSize: 15.5, lineHeight: 21, color: isMine ? '#fff' : colors.navy }}>{m.content}</Text>
+                  <Text style={{ fontSize: 15.5, lineHeight: 21, color: isMine ? colors.onPrimary : colors.navy }}>{m.content}</Text>
                   {endsGroup && (
                     <Text
                       style={{
                         fontSize: 11,
                         marginTop: 3,
                         alignSelf: 'flex-end',
-                        color: isMine ? 'rgba(255,255,255,0.75)' : colors.muted,
+                        color: isMine ? colors.onPrimary : colors.muted,
                       }}
                     >
                       {clockTime(m.created_at)}
@@ -351,7 +353,7 @@ export default function ChatScreen() {
             canSend ? shadows.card : null,
           ]}
         >
-          {sending ? <ActivityIndicator size="small" color="#fff" /> : <Icon name="send" size={20} color="#fff" />}
+          {sending ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <Icon name="send" size={20} color={colors.onPrimary} />}
         </Pressable>
       </View>
     </KeyboardAvoidingView>

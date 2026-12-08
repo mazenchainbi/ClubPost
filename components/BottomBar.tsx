@@ -1,10 +1,11 @@
+import { useTheme } from '../lib/theme-context';
 import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import Icon, { type IconName } from './ui/Icon';
 import Avatar from './Avatar';
-import { colors, shadows } from '../lib/theme';
+
 
 const TABS: Record<string, { label: string; icon: IconName }> = {
   index: { label: 'Home', icon: 'home' },
@@ -38,6 +39,7 @@ function TabButton({
   avatarUrl?: string;
   avatarName: string;
 }) {
+  const { colors } = useTheme();
   const cfg = TABS[name];
 
   return (
@@ -84,6 +86,7 @@ function TabButton({
 
 // Lightweight custom tab bar: no per-tab animation loops or duplicate icon/avatar trees.
 export default function BottomBar({ state, navigation }: BarProps) {
+  const { colors, shadows } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useUser();

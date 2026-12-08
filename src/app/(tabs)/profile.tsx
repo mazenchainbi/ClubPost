@@ -1,3 +1,4 @@
+import { useTheme } from '../../../lib/theme-context';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -6,7 +7,8 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../../lib/supabase';
 import { useApp } from '../../../lib/app-context';
 import { SUPPORT_EMAIL } from '../../../lib/config';
-import { colors, radii, shadows, type as t } from '../../../lib/theme';
+import { radii } from '../../../lib/theme';
+import type { ThemeMode } from '../../../lib/theme-context';
 import Avatar from '../../../components/Avatar';
 import Card from '../../../components/ui/Card';
 import GradientBox from '../../../components/ui/GradientBox';
@@ -27,6 +29,7 @@ function MenuRow({
   danger?: boolean;
   right?: ReactNode;
 }) {
+  const { colors, shadows } = useTheme();
   const fg = danger ? colors.danger : colors.primary;
   return (
     <PressableScale
@@ -39,7 +42,7 @@ function MenuRow({
           backgroundColor: colors.surface,
           borderRadius: 18,
           borderWidth: 1,
-          borderColor: danger ? '#F7D4D6' : colors.border,
+          borderColor: danger ? colors.dangerBg : colors.border,
           marginBottom: 12,
         },
         shadows.card,
@@ -74,6 +77,7 @@ function MenuRow({
 }
 
 function StatusPill({ status }: { status: 'pending' | 'approved' | 'rejected' }) {
+  const { colors } = useTheme();
   const cfg =
     status === 'approved'
       ? { label: 'Verified', fg: colors.success, bg: colors.successBg }
@@ -87,7 +91,14 @@ function StatusPill({ status }: { status: 'pending' | 'approved' | 'rejected' })
   );
 }
 
+const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: IconName }[] = [
+  { mode: 'system', label: 'System', icon: 'smartphone' },
+  { mode: 'light', label: 'Light', icon: 'sun' },
+  { mode: 'dark', label: 'Dark', icon: 'moon' },
+];
+
 export default function ProfileScreen() {
+  const { mode, setMode, colors, shadows, type: t } = useTheme();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const supabase = useSupabase();
@@ -138,7 +149,7 @@ export default function ProfileScreen() {
         <View style={{ alignItems: 'center', paddingTop: insets.top + 28, paddingBottom: 26, paddingHorizontal: 20 }}>
           <GradientBox
             stops={[
-              { offset: 0, color: '#DCE8FF' },
+              { offset: 0, color: colors.tintStrong },
               { offset: 1, color: colors.bg },
             ]}
           />
@@ -155,6 +166,88 @@ export default function ProfileScreen() {
 
         <View style={{ paddingHorizontal: 20 }}>
           <StatRow stats={stats} />
+
+          <View
+            style={{
+              marginTop: 16,
+              marginBottom: 4,
+              padding: 16,
+              borderRadius: radii.lg,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+              ...shadows.card,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+              <View
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 14,
+                  backgroundColor: colors.tint,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 12,
+                }}
+              >
+                <Icon name="sun" size={21} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[t.heading, { fontSize: 16 }]}>Appearance</Text>
+                <Text style={[t.subtitle, { marginTop: 2 }]}>Choose how ClubPost looks</Text>
+              </View>
+            </View>
+
+            <View
+              style={{
+                flexDirection: 'row',
+                padding: 4,
+                borderRadius: 15,
+                backgroundColor: colors.bg,
+                borderWidth: 1,
+                borderColor: colors.border,
+              }}
+            >
+              {THEME_OPTIONS.map((option) => {
+                const selected = mode === option.mode;
+                return (
+                  <PressableScale
+                    key={option.mode}
+                    onPress={() => {
+                      setMode(option.mode).catch(() =>
+                        Alert.alert('Theme not saved', 'Your appearance was changed for this session, but could not be saved to your account.'),
+                      );
+                    }}
+                    style={{ flex: 1 }}
+                    contentStyle={({ pressed }) => ({
+                      minHeight: 68,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      borderRadius: 11,
+                      paddingVertical: 8,
+                      backgroundColor: selected ? colors.primary : pressed ? colors.tint : 'transparent',
+                    })}
+                  >
+                    <Icon name={option.icon} size={19} color={selected ? colors.onPrimary : colors.muted} />
+                    <Text
+                      style={{
+                        marginTop: 5,
+                        fontSize: 12,
+                        fontWeight: selected ? '700' : '600',
+                        color: selected ? colors.onPrimary : colors.muted,
+                      }}
+                    >
+                      {option.label}
+                    </Text>
+                  </PressableScale>
+                );
+              })}
+            </View>
+            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10, lineHeight: 17 }}>
+              {mode === 'system' ? 'Follows your device appearance settings.' : `ClubPost is set to ${mode} mode.`}
+            </Text>
+          </View>
 
           {myClub && (
             <View>

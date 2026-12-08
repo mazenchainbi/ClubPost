@@ -1,6 +1,7 @@
+import { useTheme } from '../../lib/theme-context';
 import type { ReactNode } from 'react';
 import { Text, View } from 'react-native';
-import { colors, type as t } from '../../lib/theme';
+
 
 export default function ScreenHeader({
   title,
@@ -11,6 +12,7 @@ export default function ScreenHeader({
   subtitle?: string;
   right?: ReactNode;
 }) {
+  const { type: t } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
       <View style={{ flex: 1, marginRight: 12 }}>
@@ -37,6 +39,7 @@ export function SectionHeader({
   actionLabel?: string;
   onAction?: () => void;
 }) {
+  const { colors, type: t } = useTheme();
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 12 }}>
       <Text style={t.heading}>{title}</Text>

@@ -1,3 +1,5 @@
+import { useTheme } from '../../lib/theme-context';
+
 import Svg, { Path } from 'react-native-svg';
 
 const circle = (cx: number, cy: number, r: number) =>
@@ -28,6 +30,9 @@ const PATHS = {
   'more-horizontal': [circle(5, 12, 1), circle(12, 12, 1), circle(19, 12, 1)],
   trash: ['M3 6h18', 'M8 6V4h8v2', 'M19 6l-1 14H6L5 6', 'M10 11v5', 'M14 11v5'],
   heart: ['M12 21.35l-1.45-1.32C5.4 15.36 2 12.28 2 8.5 2 5.42 4.42 3 7.5 3c1.74 0 3.41.81 4.5 2.09C13.09 3.81 14.76 3 16.5 3 19.58 3 22 5.42 22 8.5c0 3.78-3.4 6.86-8.55 11.54L12 21.35z'],
+  sun: ['M12 3v2', 'M12 19v2', 'M3 12h2', 'M19 12h2', 'M5.64 5.64l1.42 1.42', 'M16.94 16.94l1.42 1.42', 'M5.64 18.36l1.42-1.42', 'M16.94 7.06l1.42-1.42', circle(12, 12, 4)],
+  moon: ['M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5z'],
+  smartphone: ['M5 2h14a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2z', 'M11 18h2'],
   settings: [
     circle(12, 12, 3),
     'M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z',
@@ -51,7 +56,7 @@ export type IconName = keyof typeof PATHS;
 export default function Icon({
   name,
   size = 22,
-  color = '#142B59',
+  color,
   strokeWidth = 2,
   filled = false,
 }: {
@@ -61,14 +66,16 @@ export default function Icon({
   strokeWidth?: number;
   filled?: boolean;
 }) {
+  const { colors } = useTheme();
+  const resolvedColor = color ?? colors.navy;
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
       {PATHS[name].map((d, i) => (
         <Path
           key={i}
           d={d}
-          fill={filled ? color : 'none'}
-          stroke={color}
+          fill={filled ? resolvedColor : 'none'}
+          stroke={resolvedColor}
           strokeWidth={strokeWidth}
           strokeLinecap="round"
           strokeLinejoin="round"
