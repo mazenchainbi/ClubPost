@@ -1,21 +1,20 @@
 {
   "expo": {
-    "name": "grocify",
+    "name": "ClubPost",
     "slug": "grocify",
     "version": "1.0.0",
     "orientation": "portrait",
-    "icon": "./assets/images/icon.png",
+    "icon": "./assets/images/branding/clubpost-icon.png",
     "scheme": "grocify",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "icon": "./assets/expo.icon"
+      "icon": "./assets/images/branding/clubpost-icon.png"
     },
     "android": {
+      "icon": "./assets/images/branding/clubpost-icon.png",
       "adaptiveIcon": {
         "backgroundColor": "#E6F4FE",
-        "foregroundImage": "./assets/images/android-icon-foreground.png",
-        "backgroundImage": "./assets/images/android-icon-background.png",
-        "monochromeImage": "./assets/images/android-icon-monochrome.png"
+        "foregroundImage": "./assets/images/branding/clubpost-icon.png"
       },
       "predictiveBackGestureEnabled": false,
       "package": "com.anonymous.grocify"
@@ -35,7 +34,12 @@
         }
       ],
       "@clerk/expo",
-      "@clerk/expo-native-components",
+      [
+        "@clerk/expo-native-components",
+        {
+          "theme": "./clerk-theme.json"
+        }
+      ],
       "expo-secure-store",
       "expo-web-browser"
     ],

@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { useColorScheme } from 'react-native';
+import { Appearance, useColorScheme } from 'react-native';
 import { useUser } from '@clerk/expo';
 import {
   getThemeColors,
@@ -45,6 +45,14 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     modeRef.current = savedMode;
     setModeState(savedMode);
   }, [isLoaded, user?.id]);
+
+  // Clerk's native UserProfileView/AuthView reads the app-level native appearance.
+  // Keep that native appearance in sync with ClubPost's in-app preference.
+  // 'auto' restores the user's device setting when the preference is System.
+  useEffect(() => {
+    if (!isLoaded) return;
+    Appearance.setColorScheme(mode === 'system' ? 'auto' : mode);
+  }, [isLoaded, mode]);
 
   const resolvedMode: ColorScheme = mode === 'system' ? deviceScheme : mode;
   const palette = useMemo(() => getThemeColors(resolvedMode), [resolvedMode]);
