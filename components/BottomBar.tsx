@@ -1,5 +1,6 @@
+import { useEffect, useRef } from 'react';
+import { Animated, Easing, Pressable, Text, View } from 'react-native';
 import { useTheme } from '../lib/theme-context';
-import { Pressable, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
@@ -41,6 +42,28 @@ function TabButton({
 }) {
   const { colors } = useTheme();
   const cfg = TABS[name];
+  const focusProgress = useRef(new Animated.Value(focused ? 1 : 0)).current;
+
+  useEffect(() => {
+    const animation = Animated.timing(focusProgress, {
+      toValue: focused ? 1 : 0,
+      duration: 160,
+      easing: Easing.out(Easing.quad),
+      useNativeDriver: true,
+    });
+
+    animation.start();
+    return () => animation.stop();
+  }, [focusProgress, focused]);
+
+  const iconScale = focusProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [1, 1.06],
+  });
+  const indicatorScale = focusProgress.interpolate({
+    inputRange: [0, 1],
+    outputRange: [0.65, 1],
+  });
 
   return (
     <Pressable
@@ -50,13 +73,21 @@ function TabButton({
       accessibilityState={{ selected: focused }}
       style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}
     >
-      <View style={{ height: 28, width: 28, alignItems: 'center', justifyContent: 'center' }}>
+      <Animated.View
+        style={{
+          height: 28,
+          width: 28,
+          alignItems: 'center',
+          justifyContent: 'center',
+          transform: [{ scale: iconScale }],
+        }}
+      >
         {name === 'profile' ? (
           <Avatar url={avatarUrl} name={avatarName} size={26} kind="user" ring={focused ? colors.primary : undefined} />
         ) : (
           <Icon name={cfg.icon} size={24} color={focused ? colors.primary : colors.mutedLight} strokeWidth={focused ? 2.3 : 1.9} />
         )}
-      </View>
+      </Animated.View>
 
       <Text
         style={{
@@ -71,13 +102,15 @@ function TabButton({
         {cfg.label}
       </Text>
 
-      <View
+      <Animated.View
         style={{
           marginTop: 4,
           height: 3,
           width: 26,
           borderRadius: 2,
-          backgroundColor: focused ? colors.primary : 'transparent',
+          backgroundColor: colors.primary,
+          opacity: focusProgress,
+          transform: [{ scaleX: indicatorScale }],
         }}
       />
     </Pressable>

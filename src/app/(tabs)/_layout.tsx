@@ -35,8 +35,8 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
-        // Avoid animating entire tab scenes; keep transitions immediate and the background solid
-        animation: 'none',
+        // Lightweight built-in cross-fade between tab scenes. No custom screen animation graph.
+        animation: 'fade',
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >
