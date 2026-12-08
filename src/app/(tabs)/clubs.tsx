@@ -232,7 +232,7 @@ export default function ClubsScreen() {
                   icon="search"
                   message={clubSearch ? 'No club matches your search.' : 'No clubs found for this university yet.'}
                 />
-              ) : null
+              ) : undefined
             }
           />
         </View>
