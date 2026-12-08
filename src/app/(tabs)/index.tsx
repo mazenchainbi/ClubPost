@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { FlatList, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
@@ -13,11 +13,9 @@ import Screen from '../../../components/ui/Screen';
 import Banner from '../../../components/ui/Banner';
 import CoverImage from '../../../components/ui/CoverImage';
 import EmptyState from '../../../components/ui/EmptyState';
-import FadeIn from '../../../components/ui/FadeIn';
 import GradientBox from '../../../components/ui/GradientBox';
 import Icon from '../../../components/ui/Icon';
 import PressableScale from '../../../components/ui/PressableScale';
-import { PostSkeleton } from '../../../components/ui/Skeleton';
 import { SectionHeader } from '../../../components/ui/ScreenHeader';
 
 // Your Clubs tiles: the tile is only 8dp wider than the logo (4dp each side) so nothing is visibly indented
@@ -109,7 +107,7 @@ export default function HomeScreen() {
   const browseClubs = () => router.navigate('/clubs');
 
   const header = (
-    <FadeIn style={{ paddingBottom: 4 }}>
+    <View style={{ paddingBottom: 4 }}>
       <View style={{ marginBottom: 18 }}>
         <Text style={t.title} numberOfLines={1}>
           {firstName ? `Hello, ${firstName} 👋` : 'Hello 👋'}
@@ -181,7 +179,7 @@ export default function HomeScreen() {
       <View style={{ marginTop: 14 }}>
         <SectionHeader title="Latest Posts" />
       </View>
-    </FadeIn>
+    </View>
   );
 
   return (
@@ -190,14 +188,16 @@ export default function HomeScreen() {
         data={posts}
         keyExtractor={(item) => item.id.toString()}
         showsVerticalScrollIndicator={false}
+        initialNumToRender={4}
+        maxToRenderPerBatch={4}
+        windowSize={7}
         refreshing={refreshing}
         onRefresh={refresh}
         contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: canPost ? 110 : 28 }}
         ListHeaderComponent={header}
-        renderItem={({ item, index }) => (
+        renderItem={({ item }) => (
           <PostCard
             item={item}
-            index={index}
             currentUserId={currentUserId}
             isLiking={likingIds.includes(item.id)}
             onToggleLike={toggleLike}
@@ -206,10 +206,7 @@ export default function HomeScreen() {
         )}
         ListEmptyComponent={
           loading ? (
-            <View>
-              <PostSkeleton />
-              <PostSkeleton />
-            </View>
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 36 }} />
           ) : ids.length === 0 ? (
             <EmptyState
               icon="users"
@@ -225,7 +222,7 @@ export default function HomeScreen() {
       />
 
       {canPost && (
-        <FadeIn delay={200} style={{ position: 'absolute', bottom: 20, right: 20 }}>
+        <View style={{ position: 'absolute', bottom: 20, right: 20 }}>
           <PressableScale
             onPress={() => router.push('/create-post')}
             accessibilityRole="button"
@@ -244,7 +241,7 @@ export default function HomeScreen() {
             <Icon name="plus" size={18} color="#fff" strokeWidth={2.6} />
             <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15, marginLeft: 8 }}>New post</Text>
           </PressableScale>
-        </FadeIn>
+        </View>
       )}
     </Screen>
   );

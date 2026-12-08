@@ -1,5 +1,5 @@
 import { useCallback, useState } from 'react';
-import { FlatList, View } from 'react-native';
+import { ActivityIndicator, FlatList, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSupabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
@@ -11,8 +11,7 @@ import ScreenHeader from '../../components/ui/ScreenHeader';
 import IconButton from '../../components/ui/IconButton';
 import EmptyState from '../../components/ui/EmptyState';
 import Banner from '../../components/ui/Banner';
-import FadeIn from '../../components/ui/FadeIn';
-import { ClubRowSkeleton } from '../../components/ui/Skeleton';
+import { colors } from '../../lib/theme';
 
 // Clubs I follow (plus my own club, if I represent one).
 export default function MyClubsScreen() {
@@ -73,32 +72,29 @@ export default function MyClubsScreen() {
 
       {errorMsg && <Banner>{errorMsg}</Banner>}
 
-      {loading ? (
-        <View style={{ paddingTop: 4 }}>
-          <ClubRowSkeleton />
-          <ClubRowSkeleton />
-          <ClubRowSkeleton />
-        </View>
-      ) : (
-        <FlatList
-          data={clubs}
-          keyExtractor={(item) => item.id.toString()}
-          showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingTop: 4, paddingBottom: 32 }}
-          renderItem={({ item, index }) => (
-            <FadeIn delay={index < 8 ? index * 45 : 0} offset={index < 8 ? 10 : 0}>
-            <ClubListItem
-              club={item}
-              isFollowing={followedIds.includes(item.id)}
-              isOwn={myClub?.id === item.id}
-              followers={followerCounts ? followerCounts[item.id] ?? 0 : null}
-              onPress={() => router.push({ pathname: '/club/[id]', params: { id: String(item.id) } })}
-              onToggleFollow={() => toggleFollow(item.id)}
-              onMessage={myClub?.id === item.id ? undefined : () => startChat(item.id, item.name)}
-            />
-            </FadeIn>
-          )}
-          ListEmptyComponent={
+      <FlatList
+        data={clubs}
+        keyExtractor={(item) => item.id.toString()}
+        showsVerticalScrollIndicator={false}
+        initialNumToRender={8}
+        maxToRenderPerBatch={8}
+        windowSize={7}
+        contentContainerStyle={{ paddingTop: 4, paddingBottom: 32, flexGrow: 1 }}
+        renderItem={({ item }) => (
+          <ClubListItem
+            club={item}
+            isFollowing={followedIds.includes(item.id)}
+            isOwn={myClub?.id === item.id}
+            followers={followerCounts ? followerCounts[item.id] ?? 0 : null}
+            onPress={() => router.push({ pathname: '/club/[id]', params: { id: String(item.id) } })}
+            onToggleFollow={() => toggleFollow(item.id)}
+            onMessage={myClub?.id === item.id ? undefined : () => startChat(item.id, item.name)}
+          />
+        )}
+        ListEmptyComponent={
+          loading ? (
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
+          ) : (
             <EmptyState
               icon="users"
               title="No clubs yet"
@@ -106,9 +102,9 @@ export default function MyClubsScreen() {
               actionLabel="Discover clubs"
               onAction={() => router.navigate('/clubs')}
             />
-          }
-        />
-      )}
+          )
+        }
+      />
     </Screen>
   );
 }

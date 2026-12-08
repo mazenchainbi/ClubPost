@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
-  Animated,
-  Easing,
   FlatList,
   KeyboardAvoidingView,
   Platform,
@@ -36,30 +34,6 @@ type ChatItem =
   | { type: 'msg'; key: string; message: MessageRow };
 
 const GROUP_GAP_MS = 5 * 60 * 1000; // messages further apart than this start a new group
-
-// New messages pop in; the history that was already there when the chat opened does not animate.
-function PopIn({ animate, children }: { animate: boolean; children: ReactNode }) {
-  const progress = useRef(new Animated.Value(animate ? 0 : 1)).current;
-
-  useEffect(() => {
-    if (!animate) return;
-    Animated.timing(progress, { toValue: 1, duration: 260, easing: Easing.out(Easing.cubic), useNativeDriver: true }).start();
-  }, [animate, progress]);
-
-  return (
-    <Animated.View
-      style={{
-        opacity: progress,
-        transform: [
-          { translateY: progress.interpolate({ inputRange: [0, 1], outputRange: [12, 0] }) },
-          { scale: progress.interpolate({ inputRange: [0, 1], outputRange: [0.96, 1] }) },
-        ],
-      }}
-    >
-      {children}
-    </Animated.View>
-  );
-}
 
 export default function ChatScreen() {
   const router = useRouter();
@@ -248,6 +222,9 @@ export default function ChatScreen() {
           keyExtractor={(item) => item.key}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
+          initialNumToRender={16}
+          maxToRenderPerBatch={12}
+          windowSize={9}
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 12, paddingBottom: 16, flexGrow: 1 }}
           onContentSizeChange={() => listRef.current?.scrollToEnd({ animated: initialIds.current !== null && messages.length > initialIds.current.size })}
           renderItem={({ item, index }) => {
@@ -272,49 +249,45 @@ export default function ChatScreen() {
               next.message.sender_id !== m.sender_id ||
               new Date(next.message.created_at).getTime() - new Date(m.created_at).getTime() > GROUP_GAP_MS;
 
-            const animate = !!initialIds.current && !initialIds.current.has(m.id);
-
             return (
-              <PopIn animate={animate}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-end',
+                  justifyContent: isMine ? 'flex-end' : 'flex-start',
+                  marginBottom: endsGroup ? 14 : 4,
+                }}
+              >
+                {!isMine && (
+                  <View style={{ width: 28, marginRight: 8 }}>{endsGroup ? <Avatar name={title} size={28} /> : null}</View>
+                )}
                 <View
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'flex-end',
-                    justifyContent: isMine ? 'flex-end' : 'flex-start',
-                    marginBottom: endsGroup ? 14 : 4,
+                    maxWidth: '78%',
+                    paddingHorizontal: 14,
+                    paddingTop: 10,
+                    paddingBottom: endsGroup ? 7 : 10,
+                    borderRadius: 20,
+                    borderBottomRightRadius: isMine && endsGroup ? 6 : 20,
+                    borderBottomLeftRadius: !isMine && endsGroup ? 6 : 20,
+                    backgroundColor: isMine ? colors.primary : colors.bubbleOther,
                   }}
                 >
-                  {!isMine && (
-                    <View style={{ width: 28, marginRight: 8 }}>{endsGroup ? <Avatar name={title} size={28} /> : null}</View>
+                  <Text style={{ fontSize: 15.5, lineHeight: 21, color: isMine ? '#fff' : colors.navy }}>{m.content}</Text>
+                  {endsGroup && (
+                    <Text
+                      style={{
+                        fontSize: 11,
+                        marginTop: 3,
+                        alignSelf: 'flex-end',
+                        color: isMine ? 'rgba(255,255,255,0.75)' : colors.muted,
+                      }}
+                    >
+                      {clockTime(m.created_at)}
+                    </Text>
                   )}
-                  <View
-                    style={{
-                      maxWidth: '78%',
-                      paddingHorizontal: 14,
-                      paddingTop: 10,
-                      paddingBottom: endsGroup ? 7 : 10,
-                      borderRadius: 20,
-                      borderBottomRightRadius: isMine && endsGroup ? 6 : 20,
-                      borderBottomLeftRadius: !isMine && endsGroup ? 6 : 20,
-                      backgroundColor: isMine ? colors.primary : colors.bubbleOther,
-                    }}
-                  >
-                    <Text style={{ fontSize: 15.5, lineHeight: 21, color: isMine ? '#fff' : colors.navy }}>{m.content}</Text>
-                    {endsGroup && (
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          marginTop: 3,
-                          alignSelf: 'flex-end',
-                          color: isMine ? 'rgba(255,255,255,0.75)' : colors.muted,
-                        }}
-                      >
-                        {clockTime(m.created_at)}
-                      </Text>
-                    )}
-                  </View>
                 </View>
-              </PopIn>
+              </View>
             );
           }}
           ListEmptyComponent={

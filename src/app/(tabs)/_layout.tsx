@@ -33,8 +33,8 @@ export default function TabsLayout() {
       screenOptions={{
         headerShown: false,
         tabBarHideOnKeyboard: true,
-        // Cross-fade between tabs, and keep the background solid so there is never a white flash
-        animation: 'fade',
+        // Avoid animating entire tab scenes; keep transitions immediate and the background solid
+        animation: 'none',
         sceneStyle: { backgroundColor: colors.bg },
       }}
     >

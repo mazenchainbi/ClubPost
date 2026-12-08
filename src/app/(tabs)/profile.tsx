@@ -9,7 +9,6 @@ import { SUPPORT_EMAIL } from '../../../lib/config';
 import { colors, radii, shadows, type as t } from '../../../lib/theme';
 import Avatar from '../../../components/Avatar';
 import Card from '../../../components/ui/Card';
-import FadeIn from '../../../components/ui/FadeIn';
 import GradientBox from '../../../components/ui/GradientBox';
 import Icon, { type IconName } from '../../../components/ui/Icon';
 import PressableScale from '../../../components/ui/PressableScale';
@@ -143,7 +142,7 @@ export default function ProfileScreen() {
               { offset: 1, color: colors.bg },
             ]}
           />
-          <FadeIn style={{ alignItems: 'center', alignSelf: 'stretch' }}>
+          <View style={{ alignItems: 'center', alignSelf: 'stretch' }}>
             <View style={[{ borderRadius: 60, backgroundColor: colors.surface, padding: 4 }, shadows.card]}>
               <Avatar url={user?.imageUrl} name={name} size={104} kind="user" />
             </View>
@@ -151,16 +150,14 @@ export default function ProfileScreen() {
               {name}
             </Text>
             <Text style={[t.subtitle, { marginTop: 2 }]}>{subtitle}</Text>
-          </FadeIn>
+          </View>
         </View>
 
         <View style={{ paddingHorizontal: 20 }}>
-          <FadeIn delay={80}>
-            <StatRow stats={stats} />
-          </FadeIn>
+          <StatRow stats={stats} />
 
           {myClub && (
-            <FadeIn delay={140}>
+            <View>
               <Card
                 onPress={() => router.push({ pathname: '/club/[id]', params: { id: String(myClub.id) } })}
                 style={{ marginTop: 16 }}
@@ -177,10 +174,10 @@ export default function ProfileScreen() {
                   <Icon name="chevron-right" size={20} color={colors.mutedLight} />
                 </View>
               </Card>
-            </FadeIn>
+            </View>
           )}
 
-          <FadeIn delay={200} style={{ marginTop: 22 }}>
+          <View style={{ marginTop: 22 }}>
             <MenuRow icon="users" label="My Clubs" onPress={() => router.push('/my-clubs')} />
             <MenuRow icon="settings" label="Settings" onPress={() => router.push('/account')} />
             {!!SUPPORT_EMAIL && (
@@ -192,7 +189,7 @@ export default function ProfileScreen() {
             )}
             <View style={{ height: 6 }} />
             <MenuRow icon="log-out" label="Log Out" danger onPress={confirmLogout} />
-          </FadeIn>
+          </View>
         </View>
       </ScrollView>
     </View>

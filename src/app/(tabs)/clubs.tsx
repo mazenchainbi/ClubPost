@@ -14,10 +14,8 @@ import ScreenHeader from '../../../components/ui/ScreenHeader';
 import SearchInput from '../../../components/ui/SearchInput';
 import Banner from '../../../components/ui/Banner';
 import EmptyState from '../../../components/ui/EmptyState';
-import FadeIn from '../../../components/ui/FadeIn';
 import Icon from '../../../components/ui/Icon';
 import PressableScale from '../../../components/ui/PressableScale';
-import { ClubRowSkeleton } from '../../../components/ui/Skeleton';
 
 type Club = { id: number; name: string; description: string | null; avatar_url: string | null };
 
@@ -204,7 +202,7 @@ export default function ClubsScreen() {
 
       {/* ---------- Clubs ---------- */}
       {!selectedUni ? (
-        <FadeIn style={{ flex: 1, justifyContent: 'center', marginBottom: 60 }}>
+        <View style={{ flex: 1, justifyContent: 'center', marginBottom: 60 }}>
           <EmptyState
             icon="university"
             title="Pick a university"
@@ -212,39 +210,36 @@ export default function ClubsScreen() {
             actionLabel="Choose university"
             onAction={openPicker}
           />
-        </FadeIn>
+        </View>
       ) : (
         <View style={{ flex: 1 }}>
-          <FadeIn style={{ marginBottom: 14 }}>
+          <View style={{ marginBottom: 14 }}>
             <SearchInput value={clubSearch} onChangeText={setClubSearch} placeholder="Search clubs…" />
-          </FadeIn>
+          </View>
 
           <FlatList
             data={loadingClubs ? [] : filteredClubs}
             keyExtractor={(item) => item.id.toString()}
             showsVerticalScrollIndicator={false}
+            initialNumToRender={8}
+            maxToRenderPerBatch={8}
+            windowSize={7}
             keyboardShouldPersistTaps="handled"
             contentContainerStyle={{ paddingTop: 2, paddingBottom: 28 }}
-            renderItem={({ item, index }) => (
-              <FadeIn delay={index < 8 ? index * 45 : 0} offset={index < 8 ? 10 : 0}>
-                <ClubListItem
-                  club={item}
-                  isFollowing={followedIds.includes(item.id)}
-                  isOwn={myClub?.id === item.id}
-                  followers={followerCounts ? followerCounts[item.id] ?? 0 : null}
-                  onPress={() => router.push({ pathname: '/club/[id]', params: { id: String(item.id) } })}
-                  onToggleFollow={() => toggleFollow(item.id)}
-                  onMessage={myClub?.id === item.id ? undefined : () => startChat(item.id, item.name)}
-                />
-              </FadeIn>
+            renderItem={({ item }) => (
+              <ClubListItem
+                club={item}
+                isFollowing={followedIds.includes(item.id)}
+                isOwn={myClub?.id === item.id}
+                followers={followerCounts ? followerCounts[item.id] ?? 0 : null}
+                onPress={() => router.push({ pathname: '/club/[id]', params: { id: String(item.id) } })}
+                onToggleFollow={() => toggleFollow(item.id)}
+                onMessage={myClub?.id === item.id ? undefined : () => startChat(item.id, item.name)}
+              />
             )}
             ListEmptyComponent={
               loadingClubs ? (
-                <View>
-                  <ClubRowSkeleton />
-                  <ClubRowSkeleton />
-                  <ClubRowSkeleton />
-                </View>
+                <ActivityIndicator color={colors.primary} style={{ marginTop: 32 }} />
               ) : !clubsError ? (
                 <EmptyState
                   icon="search"
