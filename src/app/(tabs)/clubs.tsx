@@ -136,9 +136,9 @@ export default function ClubsScreen() {
         contentStyle={({ pressed }) => ({
           flexDirection: 'row',
           alignItems: 'center',
-          paddingHorizontal: 16,
+          paddingHorizontal: 14,
           paddingVertical: 12,
-          minHeight: 60,
+          minHeight: 68,
           borderRadius: radii.lg - 1,
           backgroundColor: pressed ? colors.tint : 'transparent',
         })}
@@ -150,25 +150,43 @@ export default function ClubsScreen() {
           </>
         ) : (
           <>
-            <View style={{ marginRight: 12 }}>
-              {selectedUni ? (
-                <Avatar url={selectedUni.avatar_url} name={selectedUni.name} size={36} shape="rounded" kind="university" />
-              ) : (
-                <Icon name="university" size={28} color={colors.primary} />
-              )}
+            {/* Logo tile */}
+            {selectedUni ? (
+              <Avatar url={selectedUni.avatar_url} name={selectedUni.name} size={44} shape="rounded" kind="university" />
+            ) : (
+              <View
+                style={{ width: 44, height: 44, borderRadius: 13, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' }}
+              >
+                <Icon name="university" size={22} color={colors.primary} />
+              </View>
+            )}
+
+            {/* Label + value, vertically centered against the logo tile */}
+            <View style={{ flex: 1, marginLeft: 12, height: 44, justifyContent: 'center' }}>
+              <Text
+                style={{ fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8, color: colors.mutedLight, includeFontPadding: false }}
+              >
+                UNIVERSITY
+              </Text>
+              <Text
+                style={{
+                  marginTop: 2,
+                  fontSize: 16,
+                  lineHeight: 21,
+                  fontWeight: selectedUni ? '700' : '500',
+                  color: unisError ? colors.danger : selectedUni ? colors.navy : colors.muted,
+                  includeFontPadding: false,
+                }}
+                numberOfLines={1}
+              >
+                {selectorLabel}
+              </Text>
             </View>
-            <Text
-              style={{
-                flex: 1,
-                fontSize: 16,
-                fontWeight: selectedUni ? '700' : '500',
-                color: unisError ? colors.danger : selectedUni ? colors.navy : colors.muted,
-              }}
-              numberOfLines={1}
-            >
-              {selectorLabel}
-            </Text>
-            <Icon name="chevron-down" size={20} color={colors.navy} />
+
+            {/* Chevron in a soft circle */}
+            <View style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' }}>
+              <Icon name="chevron-down" size={18} color={colors.primary} />
+            </View>
           </>
         )}
       </PressableScale>

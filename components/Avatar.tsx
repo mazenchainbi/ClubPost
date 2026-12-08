@@ -29,6 +29,8 @@ export default function Avatar({
 
   const radius = shape === 'circle' ? size / 2 : Math.round(size * 0.3);
   const ringStyle = ring ? { borderWidth: 2, borderColor: ring } : null;
+  const isUni = kind === 'university';
+  const uniFrame = isUni ? { backgroundColor: '#fff', borderWidth: 1, borderColor: colors.border } : null;
   const bundled = kind === 'user' ? images.avatars.user : kind === 'club' ? images.avatars.club : null;
 
   if (url && !failed) {
@@ -36,7 +38,8 @@ export default function Avatar({
       <Image
         source={{ uri: url }}
         onError={() => setFailed(true)}
-        style={[{ width: size, height: size, borderRadius: radius, backgroundColor: '#E4EBF7' }, ringStyle]}
+        resizeMode={isUni ? 'contain' : 'cover'}
+        style={[{ width: size, height: size, borderRadius: radius, backgroundColor: '#E4EBF7' }, uniFrame, ringStyle]}
       />
     );
   }

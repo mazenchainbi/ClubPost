@@ -1,4 +1,4 @@
-import { useRef, type ReactNode } from 'react';
+import { useRef, useState, type ReactNode } from 'react';
 import { Animated, Pressable, type PressableProps, type StyleProp, type ViewStyle } from 'react-native';
 
 type ContentStyle = StyleProp<ViewStyle> | ((state: { pressed: boolean }) => StyleProp<ViewStyle>);
@@ -25,6 +25,7 @@ export default function PressableScale({
   ...rest
 }: Props) {
   const scale = useRef(new Animated.Value(1)).current;
+  const [pressed, setPressed] = useState(false);
 
   const animateTo = (value: number) =>
     Animated.spring(scale, { toValue: value, useNativeDriver: true, speed: 40, bounciness: 0 }).start();
@@ -36,13 +37,17 @@ export default function PressableScale({
         disabled={disabled}
         onPressIn={(e) => {
           if (!disabled) animateTo(scaleTo);
+          setPressed(true);
           onPressIn?.(e);
         }}
         onPressOut={(e) => {
           animateTo(1);
+          setPressed(false);
           onPressOut?.(e);
         }}
-        style={contentStyle as PressableProps['style']}
+        // Resolved here into a plain object: a style *callback* on Pressable was not being applied
+        // (layout/padding silently lost), so we never hand Pressable a function.
+        style={typeof contentStyle === 'function' ? contentStyle({ pressed }) : contentStyle}
       >
         {children}
       </Pressable>

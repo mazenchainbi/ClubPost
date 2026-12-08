@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import { ActivityIndicator, Pressable, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 import Icon, { type IconName } from './Icon';
 import { colors, radii, shadows } from '../../lib/theme';
@@ -35,6 +36,7 @@ export default function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const s = SIZES[size];
+  const [pressed, setPressed] = useState(false);
   const isDisabled = disabled || loading;
 
   const palette = {
@@ -51,7 +53,9 @@ export default function Button({
       disabled={isDisabled}
       accessibilityRole="button"
       accessibilityLabel={label}
-      style={({ pressed }) => [
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      style={[
         {
           backgroundColor: variant === 'primary' && isDisabled ? colors.disabled : pressed ? palette.pressed : palette.bg,
           borderColor: variant === 'primary' && isDisabled ? colors.disabled : palette.border,

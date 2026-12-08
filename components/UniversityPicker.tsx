@@ -8,6 +8,55 @@ import { colors } from '../lib/theme';
 
 export type University = { id: number; name: string; avatar_url: string | null };
 
+// One row of the list: logo tile, name, and a check (selected) or chevron.
+// Plain style objects + our own pressed state (no style callback), so layout can never be lost.
+function UniversityRow({ item, selected, onPress }: { item: University; selected: boolean; onPress: () => void }) {
+  const [pressed, setPressed] = useState(false);
+  return (
+    <Pressable
+      onPress={onPress}
+      onPressIn={() => setPressed(true)}
+      onPressOut={() => setPressed(false)}
+      accessibilityRole="button"
+      accessibilityLabel={item.name}
+      accessibilityState={{ selected }}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        paddingVertical: 10,
+        paddingHorizontal: 12,
+        borderRadius: 16,
+        borderWidth: 1.5,
+        borderColor: selected ? colors.primary : colors.border,
+        backgroundColor: pressed ? colors.tintStrong : selected ? colors.tint : colors.surface,
+      }}
+    >
+      <Avatar url={item.avatar_url} name={item.name} size={46} shape="rounded" kind="university" />
+      <Text
+        style={{
+          flex: 1,
+          marginLeft: 14,
+          fontSize: 16,
+          lineHeight: 21,
+          fontWeight: selected ? '700' : '600',
+          color: selected ? colors.primary : colors.navy,
+          includeFontPadding: false,
+        }}
+        numberOfLines={2}
+      >
+        {item.name}
+      </Text>
+      {selected ? (
+        <View style={{ width: 24, height: 24, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' }}>
+          <Icon name="check" size={14} color="#fff" />
+        </View>
+      ) : (
+        <Icon name="chevron-right" size={18} color={colors.mutedLight} />
+      )}
+    </Pressable>
+  );
+}
+
 // Searchable university chooser shown as a bottom sheet. Shared by Discover and Register-club.
 export default function UniversityPicker({
   visible,
@@ -50,37 +99,18 @@ export default function UniversityPicker({
           keyExtractor={(item) => item.id.toString()}
           keyboardShouldPersistTaps="handled"
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ paddingBottom: 8 }}
-          ItemSeparatorComponent={() => <View style={{ height: 1, backgroundColor: colors.border, marginLeft: 76, marginRight: 16 }} />}
-          renderItem={({ item }) => {
-            const selected = selectedId === item.id;
-            return (
-              <Pressable
-                onPress={() => onSelect(item)}
-                accessibilityRole="button"
-                accessibilityLabel={item.name}
-                accessibilityState={{ selected }}
-                style={({ pressed }) => ({
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  paddingHorizontal: 20,
-                  paddingVertical: 12,
-                  backgroundColor: pressed ? colors.tintStrong : selected ? colors.tint : 'transparent',
-                })}
-              >
-                <View style={{ marginRight: 14 }}>
-                  <Avatar url={item.avatar_url} name={item.name} size={40} shape="rounded" kind="university" />
-                </View>
-                <Text
-                  style={{ flex: 1, fontSize: 16, color: selected ? colors.primary : colors.navy, fontWeight: selected ? '700' : '500' }}
-                  numberOfLines={2}
-                >
-                  {item.name}
-                </Text>
-                {selected && <Icon name="check" size={20} color={colors.primary} />}
-              </Pressable>
-            );
-          }}
+          contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 }}
+          ItemSeparatorComponent={() => <View style={{ height: 8 }} />}
+          ListHeaderComponent={
+            filtered.length > 0 ? (
+              <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: colors.mutedLight, marginBottom: 10, marginLeft: 4 }}>
+                {filtered.length} {filtered.length === 1 ? 'UNIVERSITY' : 'UNIVERSITIES'}
+              </Text>
+            ) : undefined
+          }
+          renderItem={({ item }) => (
+            <UniversityRow item={item} selected={selectedId === item.id} onPress={() => onSelect(item)} />
+          )}
           ListEmptyComponent={
             <Text style={{ textAlign: 'center', color: colors.muted, paddingVertical: 28 }}>
               {universities.length === 0 ? 'No universities available yet.' : 'No university matches your search.'}

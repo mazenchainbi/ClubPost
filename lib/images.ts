@@ -1,43 +1,42 @@
 import type { ImageSourcePropType } from 'react-native';
-import { manifest } from './asset-manifest';
 
-// Typed, grouped access to the optional bundled images. Every value may be null.
+const clubCovers = {
+  business: require('../assets/images/clubs/business-cover.jpg'),
+  coding: require('../assets/images/clubs/coding-cover.jpg'),
+  design: require('../assets/images/clubs/design-cover.jpg'),
+  robotics: require('../assets/images/clubs/robotics-cover.jpg'),
+  placeholder: require('../assets/images/clubs/club-placeholder.png'),
+} satisfies Record<string, ImageSourcePropType>;
+
 export const images = {
-  branding: {
-    logo: manifest['branding/clubpost-logo'],
-    icon: manifest['branding/clubpost-icon'],
+  avatars: {
+    user: require('../assets/images/avatars/default-user.png') as ImageSourcePropType,
+    club: clubCovers.placeholder,
   },
   backgrounds: {
-    campus: manifest['backgrounds/university-campus'],
-    hero: manifest['backgrounds/welcome-hero'],
+    campus: require('../assets/images/backgrounds/university-campus.jpg') as ImageSourcePropType,
+    hero: require('../assets/images/backgrounds/welcome-hero.jpg') as ImageSourcePropType,
   },
-  clubs: {
-    robotics: manifest['clubs/robotics-cover'],
-    coding: manifest['clubs/coding-cover'],
-    design: manifest['clubs/design-cover'],
-    business: manifest['clubs/business-cover'],
-    placeholder: manifest['clubs/club-placeholder'],
+  branding: {
+    icon: require('../assets/images/branding/clubpost-icon.png') as ImageSourcePropType,
+    logo: require('../assets/images/branding/clubpost-logo.png') as ImageSourcePropType,
   },
-  avatars: {
-    user: manifest['avatars/default-user'],
-    club: manifest['avatars/default-club'],
-  },
-} as const;
+  clubs: clubCovers,
+};
 
-// Word-start matches only, so "Thai Club" or "Smart Cities" don't hit by accident.
-const COVER_RULES: { test: RegExp; source: ImageSourcePropType | null }[] = [
-  { test: /\b(robot|mecha|automat|artificial|ai\b)/i, source: images.clubs.robotics },
-  { test: /\b(cod|dev|program|tech|software|mtc|comput|cyber|data)/i, source: images.clubs.coding },
-  { test: /\b(design|art\b|arts\b|creativ|media|photo|graphic|film)/i, source: images.clubs.design },
-  { test: /\b(business|entrepren|market|financ|econom|commerce)/i, source: images.clubs.business },
-];
-
-// Picks a bundled cover by club name; falls back to the generic placeholder, then null.
-export function getClubCover(name?: string | null): ImageSourcePropType | null {
-  if (name) {
-    for (const rule of COVER_RULES) {
-      if (rule.source && rule.test.test(name)) return rule.source;
-    }
+export function getClubCover(clubName?: string | null): ImageSourcePropType {
+  const n = (clubName ?? '').toLowerCase();
+  if (n.includes('robot') || n.includes('mech') || n.includes('ai') || n.includes('iot')) {
+    return clubCovers.robotics;
   }
-  return images.clubs.placeholder;
+  if (n.includes('code') || n.includes('cod') || n.includes('dev') || n.includes('tech') || n.includes('cyber') || n.includes('ieee')) {
+    return clubCovers.coding;
+  }
+  if (n.includes('design') || n.includes('art') || n.includes('ui') || n.includes('media') || n.includes('photo')) {
+    return clubCovers.design;
+  }
+  if (n.includes('business') || n.includes('entrepr') || n.includes('finance') || n.includes('market') || n.includes('enactus')) {
+    return clubCovers.business;
+  }
+  return clubCovers.placeholder;
 }

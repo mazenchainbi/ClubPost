@@ -112,16 +112,25 @@ export default function PostCard({
     );
   };
 
+  // The row is exactly as tall as the avatar, and the text block is centered inside that height.
+  // Explicit lineHeights + includeFontPadding:false remove Android's hidden extra padding,
+  // which is what made the text look slightly off from the image.
+  const AVATAR = 40;
   const Header = (
-    <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
-      <View style={{ marginRight: 10 }}>
-        <Avatar url={item.club?.avatar_url} name={item.club?.name ?? '?'} size={40} shape="rounded" />
-      </View>
-      <View style={{ flex: 1 }}>
-        <Text style={{ fontWeight: '700', fontSize: 15, color: colors.navy }} numberOfLines={1}>
+    <View style={{ flexDirection: 'row', alignItems: 'center', height: AVATAR, flex: 1 }}>
+      <Avatar url={item.club?.avatar_url} name={item.club?.name ?? '?'} size={AVATAR} shape="rounded" />
+      <View style={{ flex: 1, height: AVATAR, justifyContent: 'center', marginLeft: 12 }}>
+        <Text
+          style={{ fontWeight: '700', fontSize: 15, lineHeight: 19, color: colors.navy, includeFontPadding: false }}
+          numberOfLines={1}
+        >
           {item.club?.name ?? 'Club'}
         </Text>
-        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 1 }}>{timeAgo(item.created_at, true)}</Text>
+        <Text
+          style={{ color: colors.muted, fontSize: 12, lineHeight: 16, marginTop: 1, includeFontPadding: false }}
+        >
+          {timeAgo(item.created_at, true)}
+        </Text>
       </View>
     </View>
   );

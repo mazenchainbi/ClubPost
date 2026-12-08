@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { FlatList, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
@@ -11,7 +11,6 @@ import Avatar from '../../../components/Avatar';
 import PostCard from '../../../components/PostCard';
 import Screen from '../../../components/ui/Screen';
 import Banner from '../../../components/ui/Banner';
-import Button from '../../../components/ui/Button';
 import CoverImage from '../../../components/ui/CoverImage';
 import EmptyState from '../../../components/ui/EmptyState';
 import FadeIn from '../../../components/ui/FadeIn';
@@ -21,28 +20,53 @@ import PressableScale from '../../../components/ui/PressableScale';
 import { PostSkeleton } from '../../../components/ui/Skeleton';
 import { SectionHeader } from '../../../components/ui/ScreenHeader';
 
+// Your Clubs tiles: the tile is only 8dp wider than the logo (4dp each side) so nothing is visibly indented
+const CLUB_LOGO = 64;
+const CLUB_SLACK = 4;
+const CLUB_TILE_W = CLUB_LOGO + CLUB_SLACK * 2;
+
 type ClubChip = { id: number; name: string; avatar_url: string | null };
 
 function PromoBanner({ onBrowse }: { onBrowse: () => void }) {
   return (
-    <CoverImage source={images.backgrounds.hero} height={150} radius={22}>
-      {images.backgrounds.hero ? (
-        <GradientBox
-          stops={[
-            { offset: 0, color: colors.navy, opacity: 0.1 },
-            { offset: 1, color: colors.navy, opacity: 0.78 },
-          ]}
-        />
-      ) : null}
-      <View style={{ flex: 1, justifyContent: 'flex-end', padding: 16 }}>
-        <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800', lineHeight: 25, marginBottom: 10 }}>
-          Explore. Join. Be Part{'\n'}of Our Community.
-        </Text>
-        <View style={{ alignSelf: 'flex-start' }}>
-          <Button label="Browse Clubs" variant="light" size="sm" iconRight="arrow-right" onPress={onBrowse} />
+    <PressableScale
+      onPress={onBrowse}
+      accessibilityRole="button"
+      accessibilityLabel="Browse clubs"
+      accessibilityHint="Opens the clubs directory"
+      scaleTo={0.985}
+      style={{ width: '100%', borderRadius: 22, overflow: 'hidden' }}
+      contentStyle={{ width: '100%', borderRadius: 22 }}
+    >
+      <CoverImage source={images.backgrounds.hero} height={150} radius={22}>
+        {images.backgrounds.hero ? (
+          <GradientBox
+            stops={[
+              { offset: 0, color: colors.navy, opacity: 0.1 },
+              { offset: 1, color: colors.navy, opacity: 0.78 },
+            ]}
+          />
+        ) : null}
+        <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'flex-start', padding: 16 }}>
+          <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800', lineHeight: 25, marginBottom: 10 }}>
+            Explore. Join. Be Part{'\n'}of Our Community.
+          </Text>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: '#FFFFFF',
+              borderRadius: 999,
+              paddingVertical: 8,
+              paddingHorizontal: 14,
+            }}
+          >
+            <Text style={{ color: colors.primary, fontSize: 14, fontWeight: '800' }}>Browse Clubs</Text>
+            <Icon name="arrow-right" size={16} color={colors.primary} />
+          </View>
         </View>
-      </View>
-    </CoverImage>
+      </CoverImage>
+    </PressableScale>
   );
 }
 
@@ -106,8 +130,8 @@ export default function HomeScreen() {
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
-            // vertical padding keeps the card shadows from being clipped by the scroller
-            contentContainerStyle={{ paddingTop: 2, paddingBottom: 12, paddingRight: 4 }}
+            // Pull the first tile left by its side slack so the logo starts exactly at the screen margin
+            contentContainerStyle={{ paddingTop: 2, paddingBottom: 8, paddingRight: 4, marginLeft: -CLUB_SLACK }}
           >
             {clubs.map((c) => (
               <PressableScale
@@ -115,29 +139,39 @@ export default function HomeScreen() {
                 onPress={() => openClub(c.id)}
                 accessibilityRole="button"
                 accessibilityLabel={c.name}
-                style={[
-                  {
-                    width: 104,
-                    marginRight: 12,
-                    borderRadius: 20,
-                    backgroundColor: colors.surface,
-                    borderWidth: 1,
-                    borderColor: colors.border,
-                  },
-                  shadows.card,
-                ]}
-                contentStyle={({ pressed }) => ({
+                style={{ width: CLUB_TILE_W, marginRight: 8 }}
+                contentStyle={{
+                  width: CLUB_TILE_W,
                   alignItems: 'center',
-                  paddingVertical: 14,
-                  paddingHorizontal: 8,
-                  borderRadius: 19,
-                  backgroundColor: pressed ? colors.tintStrong : 'transparent',
-                })}
+                  paddingVertical: 8,
+                  paddingHorizontal: 0,
+                  borderRadius: 16,
+                  backgroundColor: 'transparent',
+                }}
               >
-                <Avatar url={c.avatar_url} name={c.name} size={56} shape="rounded" />
-                <Text style={{ marginTop: 8, fontSize: 13, fontWeight: '600', color: colors.navy, textAlign: 'center' }} numberOfLines={2}>
-                  {c.name}
-                </Text>
+                {/* One column: logo and name are both centered on the exact same vertical axis */}
+                <View style={{ width: CLUB_TILE_W, alignItems: 'center', justifyContent: 'flex-start' }}>
+                  <View style={{ width: CLUB_LOGO, height: CLUB_LOGO }}>
+                    <Avatar url={c.avatar_url} name={c.name} size={CLUB_LOGO} shape="rounded" />
+                  </View>
+                  <Text
+                    numberOfLines={2}
+                    style={{
+                      alignSelf: 'stretch',
+                      marginTop: 8,
+                      paddingHorizontal: 0,
+                      fontSize: 13,
+                      lineHeight: 17,
+                      fontWeight: '600',
+                      color: colors.navy,
+                      textAlign: 'center',
+                      textAlignVertical: 'center',
+                      includeFontPadding: false,
+                    }}
+                  >
+                    {c.name}
+                  </Text>
+                </View>
               </PressableScale>
             ))}
           </ScrollView>
