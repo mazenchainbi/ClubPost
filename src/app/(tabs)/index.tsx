@@ -4,11 +4,13 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
 import { useApp } from '../../../lib/app-context';
-import { usePosts } from '../../../lib/use-posts';
+import { usePosts, type Post } from '../../../lib/use-posts';
+import { useDiscussions, type Discussion } from '../../../lib/use-discussions';
 import { images } from '../../../lib/images';
 import { colors, shadows, type as t } from '../../../lib/theme';
 import Avatar from '../../../components/Avatar';
 import PostCard from '../../../components/PostCard';
+import DiscussionCard from '../../../components/DiscussionCard';
 import Screen from '../../../components/ui/Screen';
 import Banner from '../../../components/ui/Banner';
 import CoverImage from '../../../components/ui/CoverImage';
@@ -17,6 +19,7 @@ import GradientBox from '../../../components/ui/GradientBox';
 import Icon from '../../../components/ui/Icon';
 import PressableScale from '../../../components/ui/PressableScale';
 import { SectionHeader } from '../../../components/ui/ScreenHeader';
+import UnderlineTabs from '../../../components/ui/UnderlineTabs';
 
 // Your Clubs tiles: the tile is only 8dp wider than the logo (4dp each side) so nothing is visibly indented
 const CLUB_LOGO = 64;
@@ -73,12 +76,23 @@ export default function HomeScreen() {
   const supabase = useSupabase();
   const { user } = useUser();
   const { followedIds, myClub } = useApp();
+  const [activeFeed, setActiveFeed] = useState<'posts' | 'discussions'>('posts');
 
   // Feed = clubs I follow (+ my own club once approved)
   const ids = [...followedIds];
   if (myClub?.status === 'approved' && !ids.includes(myClub.id)) ids.push(myClub.id);
 
-  const { posts, loading, refreshing, errorMsg, likingIds, currentUserId, refresh, toggleLike } = usePosts(ids);
+  const { posts, loading, refreshing, errorMsg, likingIds, currentUserId, refresh, toggleLike, deletePost } = usePosts(ids);
+  const {
+    discussions,
+    loading: discussionsLoading,
+    refreshing: discussionsRefreshing,
+    errorMsg: discussionsError,
+    votingIds,
+    currentUserId: discussionUserId,
+    refresh: refreshDiscussions,
+    toggleVote,
+  } = useDiscussions(activeFeed === 'discussions');
 
   // Followed clubs strip
   const [clubs, setClubs] = useState<ClubChip[]>([]);
@@ -118,7 +132,9 @@ export default function HomeScreen() {
       {myClub?.status === 'pending' && (
         <Banner kind="notice">{`${myClub.name} is under review. You'll be able to post once it's approved.`}</Banner>
       )}
-      {errorMsg && <Banner>{errorMsg}</Banner>}
+      {(activeFeed === 'posts' ? errorMsg : discussionsError) && (
+        <Banner>{activeFeed === 'posts' ? errorMsg : discussionsError}</Banner>
+      )}
 
       <PromoBanner onBrowse={browseClubs} />
 
@@ -176,8 +192,15 @@ export default function HomeScreen() {
         </View>
       )}
 
-      <View style={{ marginTop: 14 }}>
-        <SectionHeader title="Latest Posts" />
+      <View style={{ marginTop: 14, marginBottom: 8 }}>
+        <UnderlineTabs
+          tabs={[
+            { key: 'posts', label: 'Posts' },
+            { key: 'discussions', label: 'Discussions' },
+          ]}
+          value={activeFeed}
+          onChange={setActiveFeed}
+        />
       </View>
     </View>
   );
@@ -185,48 +208,69 @@ export default function HomeScreen() {
   return (
     <Screen padded={false}>
       <FlatList
-        data={posts}
+        data={activeFeed === 'posts' ? posts : discussions}
+        extraData={activeFeed}
         keyExtractor={(item) => item.id.toString()}
         showsVerticalScrollIndicator={false}
         initialNumToRender={4}
         maxToRenderPerBatch={4}
         windowSize={7}
-        refreshing={refreshing}
-        onRefresh={refresh}
-        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: canPost ? 110 : 28 }}
+        refreshing={activeFeed === 'posts' ? refreshing : discussionsRefreshing}
+        onRefresh={activeFeed === 'posts' ? refresh : refreshDiscussions}
+        contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: activeFeed === 'discussions' || canPost ? 110 : 28 }}
         ListHeaderComponent={header}
-        renderItem={({ item }) => (
-          <PostCard
-            item={item}
-            currentUserId={currentUserId}
-            isLiking={likingIds.includes(item.id)}
-            onToggleLike={toggleLike}
-            onClubPress={openClub}
-          />
-        )}
-        ListEmptyComponent={
-          loading ? (
-            <ActivityIndicator color={colors.primary} style={{ marginTop: 36 }} />
-          ) : ids.length === 0 ? (
-            <EmptyState
-              icon="users"
-              title="Nothing here yet"
-              message="Follow some clubs to see their posts here."
-              actionLabel="Discover clubs"
-              onAction={browseClubs}
+        renderItem={({ item }) =>
+          activeFeed === 'posts' ? (
+            <PostCard
+              item={item as Post}
+              currentUserId={currentUserId}
+              isLiking={likingIds.includes(item.id)}
+              onToggleLike={toggleLike}
+              onClubPress={openClub}
+              onEditPost={(id) => router.push({ pathname: '/create-post', params: { id: String(id) } })}
+              onDeletePost={deletePost}
             />
           ) : (
-            <EmptyState icon="message" message="No posts yet from the clubs you follow." />
+            <DiscussionCard
+              item={item as Discussion}
+              currentUserId={discussionUserId}
+              isVoting={votingIds.includes(item.id)}
+              onVote={toggleVote}
+              onPress={(id) => router.push({ pathname: '/discussion/[id]', params: { id: String(id) } })}
+            />
+          )
+        }
+        ListEmptyComponent={
+          (activeFeed === 'posts' ? loading : discussionsLoading) ? (
+            <ActivityIndicator color={colors.primary} style={{ marginTop: 36 }} />
+          ) : activeFeed === 'posts' ? (
+            ids.length === 0 ? (
+              <EmptyState
+                icon="users"
+                title="Nothing here yet"
+                message="Follow some clubs to see their posts here."
+                actionLabel="Discover clubs"
+                onAction={browseClubs}
+              />
+            ) : (
+              <EmptyState icon="message" message="No posts yet from the clubs you follow." />
+            )
+          ) : (
+            <EmptyState
+              icon="message"
+              title="Start a conversation"
+              message="No discussions yet. Be the first to bring up a topic."
+            />
           )
         }
       />
 
-      {canPost && (
+      {(activeFeed === 'discussions' || canPost) && (
         <View style={{ position: 'absolute', bottom: 20, right: 20 }}>
           <PressableScale
-            onPress={() => router.push('/create-post')}
+            onPress={() => router.push(activeFeed === 'posts' ? '/create-post' : '/create-discussion')}
             accessibilityRole="button"
-            accessibilityLabel="Create a new post"
+            accessibilityLabel={activeFeed === 'posts' ? 'Create a new post' : 'Create a discussion'}
             scaleTo={0.94}
             style={[{ backgroundColor: colors.primary, borderRadius: 999 }, shadows.floating]}
             contentStyle={({ pressed }) => ({
@@ -239,7 +283,9 @@ export default function HomeScreen() {
             })}
           >
             <Icon name="plus" size={18} color="#fff" strokeWidth={2.6} />
-            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15, marginLeft: 8 }}>New post</Text>
+            <Text style={{ color: '#fff', fontWeight: '700', fontSize: 15, marginLeft: 8 }}>
+              {activeFeed === 'posts' ? 'New post' : 'New discussion'}
+            </Text>
           </PressableScale>
         </View>
       )}

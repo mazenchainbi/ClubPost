@@ -1,4 +1,5 @@
-import { Pressable, Share, Text, View } from 'react-native';
+import { useEffect, useRef } from 'react';
+import { Alert, Animated, Pressable, Share, Text, View } from 'react-native';
 import Avatar from './Avatar';
 import AppImage from './ui/AppImage';
 import Icon from './ui/Icon';
@@ -18,18 +19,46 @@ function LikeButton({
   disabled: boolean;
   onPress: () => void;
 }) {
+  const scale = useRef(new Animated.Value(1)).current;
+
+  useEffect(() => {
+    if (!liked) return;
+    Animated.sequence([
+      Animated.spring(scale, { toValue: 1.16, speed: 30, bounciness: 8, useNativeDriver: true }),
+      Animated.spring(scale, { toValue: 1, speed: 24, bounciness: 5, useNativeDriver: true }),
+    ]).start();
+    return () => scale.stopAnimation();
+  }, [liked, scale]);
+
   return (
     <Pressable
       onPress={onPress}
       disabled={disabled}
-      hitSlop={10}
+      hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel={liked ? 'Unlike post' : 'Like post'}
-      style={{ flexDirection: 'row', alignItems: 'center', paddingVertical: 6, paddingRight: 16 }}
+      accessibilityLabel={liked ? `Unlike post, ${count} likes` : `Like post, ${count} likes`}
+      accessibilityState={{ selected: liked, disabled }}
+      style={({ pressed }) => ({
+        flexDirection: 'row',
+        alignItems: 'center',
+        minHeight: 38,
+        borderRadius: 999,
+        paddingHorizontal: 12,
+        paddingVertical: 7,
+        backgroundColor: liked ? '#FFF0F5' : '#F4F7FC',
+        borderWidth: 1,
+        borderColor: liked ? '#F8D7E3' : colors.border,
+        opacity: pressed ? 0.78 : disabled ? 0.55 : 1,
+      })}
     >
-      <Icon name="heart" size={22} color={liked ? colors.like : colors.muted} filled={liked} />
-      <Text style={{ marginLeft: 6, fontWeight: '600', fontSize: 14, color: colors.navy }}>
-        {count} {count === 1 ? 'like' : 'likes'}
+      <Animated.View style={{ transform: [{ scale }] }}>
+        <Icon name="heart" size={19} color={liked ? colors.like : colors.muted} filled={liked} strokeWidth={liked ? 2.2 : 1.8} />
+      </Animated.View>
+      <Text style={{ marginLeft: 7, fontWeight: '800', fontSize: 13, color: liked ? colors.like : colors.navy, fontVariant: ['tabular-nums'] }}>
+        {count}
+      </Text>
+      <Text style={{ marginLeft: 4, fontWeight: '600', fontSize: 12, color: liked ? colors.like : colors.muted }}>
+        {count === 1 ? 'like' : 'likes'}
       </Text>
     </Pressable>
   );
@@ -41,12 +70,16 @@ export default function PostCard({
   isLiking,
   onToggleLike,
   onClubPress,
+  onEditPost,
+  onDeletePost,
 }: {
   item: Post;
   currentUserId: string | null;
   isLiking: boolean;
   onToggleLike: (postId: number) => void;
   onClubPress?: (clubId: number) => void;
+  onEditPost?: (postId: number) => void;
+  onDeletePost?: (postId: number) => Promise<boolean> | boolean;
 }) {
   const share = () => {
     const clubName = item.club?.name ?? 'ClubPost';
@@ -55,9 +88,28 @@ export default function PostCard({
     );
   };
 
-  // The row is exactly as tall as the avatar, and the text block is centered inside that height.
-  // Explicit lineHeights + includeFontPadding:false remove Android's hidden extra padding,
-  // which is what made the text look slightly off from the image.
+  const isOwner = Boolean(currentUserId && item.author_id === currentUserId);
+  const showPostActions = () => {
+    const options = [
+      { text: 'Cancel', style: 'cancel' as const },
+      ...(onEditPost ? [{ text: 'Edit post', onPress: () => onEditPost(item.id) }] : []),
+      ...(onDeletePost
+        ? [
+            {
+              text: 'Delete post',
+              style: 'destructive' as const,
+              onPress: () =>
+                Alert.alert('Delete post?', 'This post will be permanently removed.', [
+                  { text: 'Cancel', style: 'cancel' },
+                  { text: 'Delete', style: 'destructive', onPress: () => void onDeletePost(item.id) },
+                ]),
+            },
+          ]
+        : []),
+    ];
+    Alert.alert('Post options', undefined, options);
+  };
+
   const AVATAR = 40;
   const Header = (
     <View style={{ flexDirection: 'row', alignItems: 'center', height: AVATAR, flex: 1 }}>
@@ -69,9 +121,7 @@ export default function PostCard({
         >
           {item.club?.name ?? 'Club'}
         </Text>
-        <Text
-          style={{ color: colors.muted, fontSize: 12, lineHeight: 16, marginTop: 1, includeFontPadding: false }}
-        >
+        <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 16, marginTop: 1, includeFontPadding: false }}>
           {timeAgo(item.created_at, true)}
         </Text>
       </View>
@@ -89,26 +139,61 @@ export default function PostCard({
           ) : (
             Header
           )}
+          {isOwner && (onEditPost || onDeletePost) ? (
+            <Pressable
+              onPress={showPostActions}
+              hitSlop={10}
+              accessibilityRole="button"
+              accessibilityLabel="Post options"
+              style={({ pressed }) => ({
+                width: 36,
+                height: 36,
+                borderRadius: 18,
+                alignItems: 'center',
+                justifyContent: 'center',
+                backgroundColor: pressed ? colors.tint : 'transparent',
+                marginLeft: 6,
+              })}
+            >
+              <Icon name="more-horizontal" size={21} color={colors.muted} />
+            </Pressable>
+          ) : null}
         </View>
 
-        {/* Post image: optional – hidden (with its spacing) when missing or failed to load */}
         {item.image_url ? (
           <AppImage source={item.image_url} height={288} radius={16} hideWhenMissing style={{ marginBottom: 12 }} />
         ) : null}
 
         {item.content ? (
-          <Text style={{ color: colors.text, fontSize: 15, lineHeight: 22, marginBottom: 10 }}>{item.content}</Text>
+          <Text style={{ color: colors.text, fontSize: 15, lineHeight: 22, marginBottom: 12 }}>{item.content}</Text>
         ) : null}
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 11, borderTopWidth: 1, borderTopColor: colors.border }}>
           <LikeButton
             liked={item.liked_by_me}
             count={item.like_count}
             disabled={!currentUserId || isLiking}
             onPress={() => onToggleLike(item.id)}
           />
-          <Pressable onPress={share} hitSlop={10} accessibilityRole="button" accessibilityLabel="Share post" style={{ padding: 6 }}>
-            <Icon name="share" size={21} color={colors.muted} />
+          <Pressable
+            onPress={share}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel="Share post"
+            style={({ pressed }) => ({
+              flexDirection: 'row',
+              alignItems: 'center',
+              minHeight: 38,
+              borderRadius: 999,
+              paddingHorizontal: 12,
+              backgroundColor: pressed ? colors.tint : colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+              opacity: pressed ? 0.8 : 1,
+            })}
+          >
+            <Icon name="share" size={17} color={colors.muted} />
+            <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '700', marginLeft: 6 }}>Share</Text>
           </Pressable>
         </View>
       </Card>

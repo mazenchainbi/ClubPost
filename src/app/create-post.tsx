@@ -1,7 +1,7 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../lib/supabase';
@@ -19,8 +19,20 @@ import TextField from '../../components/ui/TextField';
 
 const BUCKET_NAME = 'post-images';
 
+type EditablePost = {
+  id: number;
+  club_id: number;
+  author_id: string;
+  content: string;
+  image_url: string | null;
+  clubs: { name: string; avatar_url: string | null } | { name: string; avatar_url: string | null }[] | null;
+};
+
 export default function CreatePostScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ id?: string }>();
+  const editPostId = params.id ? Number(params.id) : null;
+  const isEditing = Number.isFinite(editPostId) && editPostId !== null && editPostId > 0;
   const insets = useSafeAreaInsets();
   const supabase = useSupabase();
   const { user } = useUser();
@@ -28,14 +40,62 @@ export default function CreatePostScreen() {
   const keyboard = useKeyboard();
 
   const [imageUri, setImageUri] = useState<string | null>(null);
+  const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
   const [content, setContent] = useState('');
+  const [editPost, setEditPost] = useState<EditablePost | null>(null);
+  const [loadingExisting, setLoadingExisting] = useState(isEditing);
   const [pickingImage, setPickingImage] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  useEffect(() => {
+    if (!isEditing) {
+      setLoadingExisting(false);
+      return;
+    }
+    if (!user?.id || editPostId === null) {
+      setLoadingExisting(false);
+      if (!user?.id) setError('Sign in to edit this post.');
+      return;
+    }
+
+    let active = true;
+    setLoadingExisting(true);
+    supabase
+      .from('posts')
+      .select('id, club_id, author_id, content, image_url, clubs(name, avatar_url)')
+      .eq('id', editPostId)
+      .eq('author_id', user.id)
+      .maybeSingle()
+      .then(({ data, error: loadError }) => {
+        if (!active) return;
+        if (loadError) {
+          setError(loadError.message);
+        } else if (!data) {
+          setError('This post was not found or you are not allowed to edit it.');
+        } else {
+          const loadedPost = data as unknown as EditablePost;
+          setEditPost(loadedPost);
+          setContent(loadedPost.content ?? '');
+          setExistingImageUrl(loadedPost.image_url);
+          setError(null);
+        }
+        setLoadingExisting(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [editPostId, isEditing, supabase, user?.id]);
+
   const canPost = myClub?.status === 'approved';
-  const busy = saving || pickingImage;
-  const canSubmit = canPost && Boolean(user?.id) && (Boolean(imageUri) || content.trim().length > 0) && !busy;
+  const busy = saving || pickingImage || loadingExisting;
+  const hasImage = Boolean(imageUri || existingImageUrl);
+  const canSubmit =
+    Boolean(user?.id) &&
+    (hasImage || content.trim().length > 0) &&
+    !busy &&
+    (isEditing ? Boolean(editPost) : canPost);
 
   const pickImage = async () => {
     if (busy) return;
@@ -75,9 +135,7 @@ export default function CreatePostScreen() {
     const filePath = `club-${clubId}/${Date.now()}.${ext}`;
 
     const response = await fetch(uri);
-    if (!response.ok) {
-      throw new Error('Could not read the selected image file.');
-    }
+    if (!response.ok) throw new Error('Could not read the selected image file.');
     const blob = await response.blob();
 
     const { error: uploadError } = await supabase.storage.from(BUCKET_NAME).upload(filePath, blob, {
@@ -85,50 +143,57 @@ export default function CreatePostScreen() {
       upsert: false,
     });
 
-    if (uploadError) {
-      throw new Error(`Storage upload: ${uploadError.message}`);
-    }
+    if (uploadError) throw new Error(`Storage upload: ${uploadError.message}`);
 
     const { data } = supabase.storage.from(BUCKET_NAME).getPublicUrl(filePath);
-    if (!data?.publicUrl) {
-      throw new Error('Could not get public image URL.');
-    }
-
+    if (!data?.publicUrl) throw new Error('Could not get public image URL.');
     return data.publicUrl;
   };
 
   const publish = async () => {
-    if (!myClub || !user?.id || !canSubmit) return;
+    if (!user?.id || !canSubmit) return;
+    if (isEditing && !editPost) return;
+    if (!isEditing && (!myClub || !canPost)) return;
 
     setSaving(true);
     setError(null);
 
     try {
-      const imageUrl = imageUri ? await uploadPostImage(imageUri, myClub.id) : null;
+      if (isEditing && editPost && editPostId !== null) {
+        const nextImageUrl = imageUri
+          ? await uploadPostImage(imageUri, editPost.club_id)
+          : existingImageUrl;
+        const { data, error: updateError } = await supabase
+          .from('posts')
+          .update({ image_url: nextImageUrl, content: content.trim() })
+          .eq('id', editPostId)
+          .eq('author_id', user.id)
+          .select('id')
+          .maybeSingle();
 
-      const { error: insertError } = await supabase.from('posts').insert({
-        club_id: myClub.id,
-        author_id: user.id,
-        image_url: imageUrl,
-        content: content.trim(),
-      });
-
-      if (insertError) {
-        throw new Error(`Posts insert: ${insertError.message}`);
+        if (updateError) throw new Error(`Post update: ${updateError.message}`);
+        if (!data) throw new Error('This post could not be updated. Check the post ownership policy in Supabase.');
+      } else if (myClub) {
+        const imageUrl = imageUri ? await uploadPostImage(imageUri, myClub.id) : null;
+        const { error: insertError } = await supabase.from('posts').insert({
+          club_id: myClub.id,
+          author_id: user.id,
+          image_url: imageUrl,
+          content: content.trim(),
+        });
+        if (insertError) throw new Error(`Posts insert: ${insertError.message}`);
       }
 
       router.back();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Failed to publish post.';
+      const message = err instanceof Error ? err.message : isEditing ? 'Failed to update post.' : 'Failed to publish post.';
       setError(message);
     } finally {
       setSaving(false);
     }
   };
 
-  // iOS draws modals below the status bar; Android draws them under it.
   const topPad = Platform.OS === 'android' ? insets.top + 12 : 20;
-
   const blockedMessage =
     myClub?.status === 'pending'
       ? 'Your club is still under review. You can post as soon as it is approved.'
@@ -136,12 +201,15 @@ export default function CreatePostScreen() {
         ? 'Your club request was rejected, so posting is unavailable.'
         : 'Only verified clubs can post.';
 
+  const clubRelation = editPost?.clubs;
+  const displayedClub = Array.isArray(clubRelation) ? clubRelation[0] : clubRelation;
+  const displayedImage = imageUri ?? existingImageUrl;
+
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.bg, paddingTop: topPad }}
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
     >
-      {/* Header */}
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 18 }}>
         <Text
           onPress={busy ? undefined : () => router.back()}
@@ -151,15 +219,26 @@ export default function CreatePostScreen() {
         >
           Cancel
         </Text>
-
-        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.navy }}>New post</Text>
-
-        <Button label="Post" size="sm" loading={saving} disabled={!canSubmit} onPress={publish} style={{ minWidth: 68 }} />
+        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.navy }}>{isEditing ? 'Edit post' : 'New post'}</Text>
+        <Button
+          label={isEditing ? 'Save' : 'Post'}
+          size="sm"
+          loading={saving}
+          disabled={!canSubmit}
+          onPress={publish}
+          style={{ minWidth: 68 }}
+        />
       </View>
 
-      {!canPost ? (
+      {loadingExisting ? (
+        <ActivityIndicator color={colors.primary} size="large" style={{ marginTop: 44 }} />
+      ) : !isEditing && !canPost ? (
         <View style={{ paddingHorizontal: 20 }}>
           <Banner kind="notice">{blockedMessage}</Banner>
+        </View>
+      ) : isEditing && !editPost ? (
+        <View style={{ paddingHorizontal: 20 }}>
+          {error ? <Banner>{error}</Banner> : <Banner kind="notice">Could not load this post.</Banner>}
         </View>
       ) : (
         <ScrollView
@@ -172,21 +251,25 @@ export default function CreatePostScreen() {
           }}
         >
           <FadeIn style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
-            <Avatar url={myClub.avatar_url} name={myClub.name} size={36} shape="rounded" />
+            <Avatar
+              url={displayedClub?.avatar_url ?? myClub?.avatar_url}
+              name={displayedClub?.name ?? myClub?.name ?? 'Club'}
+              size={36}
+              shape="rounded"
+            />
             <View style={{ marginLeft: 10, flex: 1 }}>
-              <Text style={[t.caption]}>Posting as</Text>
+              <Text style={[t.caption]}>{isEditing ? 'Editing post from' : 'Posting as'}</Text>
               <Text style={{ fontSize: 15, fontWeight: '700', color: colors.navy }} numberOfLines={1}>
-                {myClub.name}
+                {displayedClub?.name ?? myClub?.name ?? 'Your club'}
               </Text>
             </View>
           </FadeIn>
 
-          {/* 1. Image first */}
-          {imageUri ? (
+          {displayedImage ? (
             <FadeIn style={{ marginBottom: 18 }}>
               <View>
                 <Image
-                  source={{ uri: imageUri }}
+                  source={{ uri: displayedImage }}
                   style={{ width: '100%', height: 320, borderRadius: radii.lg, backgroundColor: colors.tint }}
                   resizeMode="cover"
                 />
@@ -195,7 +278,10 @@ export default function CreatePostScreen() {
                   label="Remove photo"
                   size={34}
                   disabled={busy}
-                  onPress={() => setImageUri(null)}
+                  onPress={() => {
+                    setImageUri(null);
+                    setExistingImageUrl(null);
+                  }}
                   style={{ position: 'absolute', top: 10, right: 10 }}
                 />
               </View>
@@ -235,9 +321,7 @@ export default function CreatePostScreen() {
                 <ActivityIndicator color={colors.primary} />
               ) : (
                 <>
-                  <View
-                    style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}
-                  >
+                  <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
                     <Icon name="image" size={26} color={colors.primary} />
                   </View>
                   <Text style={{ color: colors.navy, fontWeight: '700', fontSize: 16 }}>Add a photo</Text>
@@ -247,7 +331,6 @@ export default function CreatePostScreen() {
             </PressableScale>
           )}
 
-          {/* 2. Description below image */}
           <TextField
             value={content}
             onChangeText={setContent}
@@ -259,7 +342,7 @@ export default function CreatePostScreen() {
             counter
           />
 
-          {error && <Banner>{error}</Banner>}
+          {error ? <Banner>{error}</Banner> : null}
         </ScrollView>
       )}
     </KeyboardAvoidingView>

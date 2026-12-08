@@ -32,8 +32,10 @@ export default function RootLayout() {
           <Stack.Screen name="onboarding" options={{ animation: 'fade', gestureEnabled: false }} />
           <Stack.Screen name="create-club" options={{ animation: 'fade' }} />
           <Stack.Screen name="create-post" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+          <Stack.Screen name="create-discussion" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
           <Stack.Screen name="chat/[conversationId]" />
           <Stack.Screen name="club/[id]" />
+          <Stack.Screen name="discussion/[id]" />
           <Stack.Screen name="my-clubs" />
           <Stack.Screen
             name="account"

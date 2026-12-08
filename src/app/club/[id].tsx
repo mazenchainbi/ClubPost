@@ -107,15 +107,35 @@ export default function ClubDetailsScreen() {
       <IconButton
         icon="arrow-left"
         label="Go back"
+        size={46}
+        variant="white"
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
-        style={{ position: 'absolute', top: insets.top + 8, left: 16 }}
+        style={{
+          position: 'absolute',
+          top: insets.top + 10,
+          left: 18,
+          zIndex: 20,
+          elevation: 12,
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.9)',
+        }}
       />
       {club && (
         <IconButton
           icon="share"
           label="Share club"
+          size={46}
+          variant="primary"
           onPress={shareClub}
-          style={{ position: 'absolute', top: insets.top + 8, right: 16 }}
+          style={{
+            position: 'absolute',
+            top: insets.top + 10,
+            right: 18,
+            zIndex: 20,
+            elevation: 12,
+            borderWidth: 1,
+            borderColor: 'rgba(255,255,255,0.55)',
+          }}
         />
       )}
     </>
@@ -246,6 +266,8 @@ export default function ClubDetailsScreen() {
                         currentUserId={postsState.currentUserId}
                         isLiking={postsState.likingIds.includes(p.id)}
                         onToggleLike={postsState.toggleLike}
+                        onEditPost={(id) => router.push({ pathname: '/create-post', params: { id: String(id) } })}
+                        onDeletePost={postsState.deletePost}
                       />
                     ))
                   )}
