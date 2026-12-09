@@ -306,8 +306,8 @@ export default function ChatScreen() {
       <View
         style={{
           flexDirection: 'row',
-          alignItems: 'flex-end',
-          paddingHorizontal: 14,
+          alignItems: 'center',
+          paddingHorizontal: 16,
           paddingTop: 10,
           paddingBottom: composerBottom,
           backgroundColor: colors.surface,
@@ -331,10 +331,12 @@ export default function ChatScreen() {
             paddingHorizontal: 16,
             paddingTop: 11,
             paddingBottom: 11,
+            minHeight: 50,
             fontSize: 15.5,
-            color: colors.navy,
+            color: colors.text,
             maxHeight: 120,
             marginRight: 10,
+            writingDirection: 'auto',
           }}
         />
         <Pressable
@@ -342,20 +344,33 @@ export default function ChatScreen() {
           disabled={!canSend}
           accessibilityRole="button"
           accessibilityLabel={tr('chat.send')}
+          accessibilityState={{ disabled: !canSend }}
+          hitSlop={4}
           style={({ pressed }) => [
             {
-              width: 46,
-              height: 46,
-              borderRadius: 23,
+              width: 52,
+              height: 52,
+              flexShrink: 0,
+              alignSelf: 'center',
+              marginLeft: 2,
+              borderRadius: 17,
               alignItems: 'center',
               justifyContent: 'center',
-              backgroundColor: canSend ? (pressed ? colors.primaryPressed : colors.primary) : colors.disabled,
-              transform: [{ scale: pressed && canSend ? 0.94 : 1 }],
+              backgroundColor: canSend
+                ? (pressed ? colors.primaryPressed : colors.primary)
+                : colors.tintStrong,
+              borderWidth: canSend ? 0 : 1,
+              borderColor: canSend ? 'transparent' : colors.border,
+              transform: [{ scale: pressed && canSend ? 0.96 : 1 }],
             },
             canSend ? shadows.card : null,
           ]}
         >
-          {sending ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <Icon name="send" size={20} color={colors.onPrimary} />}
+          {sending ? (
+            <ActivityIndicator size="small" color={colors.onPrimary} />
+          ) : (
+            <Icon name="send" size={20} color={canSend ? colors.onPrimary : colors.primary} />
+          )}
         </Pressable>
       </View>
     </KeyboardAvoidingView>

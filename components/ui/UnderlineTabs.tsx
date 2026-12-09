@@ -1,7 +1,6 @@
-import { useTheme } from '../../lib/theme-context';
 import { useEffect, useRef, useState } from 'react';
 import { Animated, Easing, Pressable, Text, View } from 'react-native';
-
+import { useTheme } from '../../lib/theme-context';
 
 // Tabs with an underline that slides to the selected tab.
 export default function UnderlineTabs<T extends string>({

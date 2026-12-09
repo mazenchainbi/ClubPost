@@ -15,7 +15,6 @@ import { useSupabase } from '../../../lib/supabase';
 import { useTheme } from '../../../lib/theme-context';
 import { useLanguage } from '../../../lib/language-context';
 import Screen from '../../../components/ui/Screen';
-import ScreenHeader from '../../../components/ui/ScreenHeader';
 import UnderlineTabs from '../../../components/ui/UnderlineTabs';
 import Icon from '../../../components/ui/Icon';
 import Button from '../../../components/ui/Button';
@@ -34,6 +33,24 @@ type UserAchievement = {
   owner_avatar_url: string | null;
   created_at: string;
   updated_at: string;
+};
+
+type EventCategory = 'project' | 'workshop' | 'meetup' | 'football' | 'other';
+
+type CampusEvent = {
+  id: string;
+  creator_id: string;
+  creator_name: string;
+  creator_avatar_url: string | null;
+  title: string;
+  description: string;
+  category: EventCategory;
+  schedule: string | null;
+  location: string | null;
+  max_participants: number;
+  participant_count: number;
+  joined_by_me: boolean;
+  created_at: string;
 };
 
 function openProject(url: string, onError: () => void) {
@@ -125,6 +142,144 @@ function AchievementCard({
   );
 }
 
+function EventCard({
+  event,
+  currentUserId,
+  busy,
+  onJoin,
+  onLeave,
+  onCancel,
+}: {
+  event: CampusEvent;
+  currentUserId: string;
+  busy: boolean;
+  onJoin: () => void;
+  onLeave: () => void;
+  onCancel: () => void;
+}) {
+  const { colors, shadows } = useTheme();
+  const { t: tr } = useLanguage();
+  const isHost = event.creator_id === currentUserId;
+  const isFull = event.participant_count >= event.max_participants;
+  const categoryLabels: Record<EventCategory, string> = {
+    project: tr('activities.eventProject'),
+    workshop: tr('activities.eventWorkshop'),
+    meetup: tr('activities.eventMeetup'),
+    football: tr('activities.eventFootball'),
+    other: tr('activities.eventOther'),
+  };
+  const categoryIcons: Record<EventCategory, 'code' | 'book-open' | 'users' | 'activity' | 'calendar'> = {
+    project: 'code',
+    workshop: 'book-open',
+    meetup: 'users',
+    football: 'activity',
+    other: 'calendar',
+  };
+
+  return (
+    <View
+      style={{
+        backgroundColor: colors.surface,
+        borderRadius: 20,
+        borderWidth: 1,
+        borderColor: colors.border,
+        padding: 16,
+        marginBottom: 12,
+        ...shadows.card,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+          <Icon name={categoryIcons[event.category]} size={19} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '800' }}>{categoryLabels[event.category].toUpperCase()}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 3 }}>
+            <Avatar url={event.creator_avatar_url} name={event.creator_name || tr('common.student')} size={18} kind="user" />
+            <Text style={{ color: colors.muted, fontSize: 11, marginLeft: 6, flex: 1 }} numberOfLines={1}>
+              {tr('activities.eventBy', { name: event.creator_name || tr('common.student') })}
+            </Text>
+          </View>
+        </View>
+        {isHost ? (
+          <Pressable
+            onPress={onCancel}
+            disabled={busy}
+            hitSlop={8}
+            accessibilityRole="button"
+            accessibilityLabel={tr('activities.eventCancel')}
+            style={{ width: 36, height: 36, borderRadius: 12, backgroundColor: colors.dangerBg, alignItems: 'center', justifyContent: 'center' }}
+          >
+            <Icon name="trash" size={17} color={colors.danger} />
+          </Pressable>
+        ) : null}
+      </View>
+
+      <Text style={{ color: colors.text, fontSize: 17, lineHeight: 23, fontWeight: '800', marginTop: 13 }}>{event.title}</Text>
+      <Text style={{ color: colors.text, fontSize: 14, lineHeight: 21, marginTop: 7 }}>{event.description}</Text>
+
+      {event.schedule || event.location ? (
+        <View style={{ marginTop: 12, gap: 7 }}>
+          {event.schedule ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Icon name="calendar" size={15} color={colors.muted} />
+              <Text style={{ color: colors.muted, fontSize: 12, marginLeft: 7, flex: 1 }}>{event.schedule}</Text>
+            </View>
+          ) : null}
+          {event.location ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+              <Icon name="map-pin" size={15} color={colors.muted} />
+              <Text style={{ color: colors.muted, fontSize: 12, marginLeft: 7, flex: 1 }}>{event.location}</Text>
+            </View>
+          ) : null}
+        </View>
+      ) : null}
+
+      <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 14 }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+          <Icon name="users" size={17} color={colors.muted} />
+          <Text style={{ color: colors.text, fontSize: 12, fontWeight: '700', marginLeft: 7, flexShrink: 1 }}>
+            {tr('activities.eventParticipants', { count: event.participant_count, capacity: event.max_participants })}
+          </Text>
+        </View>
+        {isHost ? (
+          <View style={{ minHeight: 40, paddingHorizontal: 13, borderRadius: 13, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' }}>
+            <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800' }}>{tr('activities.eventHost')}</Text>
+          </View>
+        ) : event.joined_by_me ? (
+          <Pressable onPress={onLeave} disabled={busy} style={{ minHeight: 40, minWidth: 110, paddingHorizontal: 14, borderRadius: 13, backgroundColor: colors.dangerBg, alignItems: 'center', justifyContent: 'center' }}>
+            {busy ? <ActivityIndicator size="small" color={colors.danger} /> : <Text style={{ color: colors.danger, fontSize: 13, fontWeight: '800' }}>{tr('activities.eventLeave')}</Text>}
+          </Pressable>
+        ) : (
+          <Pressable
+            onPress={onJoin}
+            disabled={busy || isFull}
+            style={{ minHeight: 40, minWidth: 110, paddingHorizontal: 14, borderRadius: 13, backgroundColor: isFull ? colors.surfaceAlt : colors.primary, borderWidth: isFull ? 1 : 0, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' }}
+          >
+            {busy ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <Text style={{ color: isFull ? colors.muted : colors.onPrimary, fontSize: 13, fontWeight: '800' }}>{isFull ? tr('activities.eventFull') : tr('activities.eventJoin')}</Text>}
+          </Pressable>
+        )}
+      </View>
+    </View>
+  );
+}
+
+function CreateEventAction({ label, onPress }: { label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, borderRadius: 13, backgroundColor: colors.primary }}
+    >
+      <Icon name="plus" size={15} color={colors.onPrimary} />
+      <Text style={{ color: colors.onPrimary, fontSize: 12, fontWeight: '800', marginLeft: 5 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 export default function ActivitiesScreen() {
   const { colors, type: t } = useTheme();
   const { t: tr } = useLanguage();
@@ -136,6 +291,11 @@ export default function ActivitiesScreen() {
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
+  const [events, setEvents] = useState<CampusEvent[]>([]);
+  const [eventsLoading, setEventsLoading] = useState(false);
+  const [eventsRefreshing, setEventsRefreshing] = useState(false);
+  const [eventsError, setEventsError] = useState<string | null>(null);
+  const [busyEventId, setBusyEventId] = useState<string | null>(null);
 
   const loadAchievements = useCallback(async () => {
     if (!user?.id) {
@@ -170,6 +330,123 @@ export default function ActivitiesScreen() {
       };
     }, [loadAchievements])
   );
+
+  const fetchEvents = useCallback(async () => {
+    const { data, error } = await supabase.rpc('get_events');
+    if (error) throw error;
+    return (data ?? []) as CampusEvent[];
+  }, [supabase]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (activeTab !== 'events') return undefined;
+      let mounted = true;
+      setEventsLoading(true);
+      fetchEvents()
+        .then((rows) => {
+          if (!mounted) return;
+          setEvents(rows);
+          setEventsError(null);
+        })
+        .catch((error: unknown) => {
+          if (!mounted) return;
+          setEventsError(error instanceof Error ? error.message : tr('activities.eventsLoadFailed'));
+        })
+        .finally(() => {
+          if (mounted) setEventsLoading(false);
+        });
+      return () => { mounted = false; };
+    }, [activeTab, fetchEvents, tr])
+  );
+
+  const refreshEvents = useCallback(async () => {
+    setEventsRefreshing(true);
+    try {
+      setEvents(await fetchEvents());
+      setEventsError(null);
+    } catch (error: unknown) {
+      setEventsError(error instanceof Error ? error.message : tr('activities.eventsLoadFailed'));
+    } finally {
+      setEventsRefreshing(false);
+    }
+  }, [fetchEvents, tr]);
+
+  const joinEvent = useCallback(async (event: CampusEvent) => {
+    if (!user?.id || busyEventId) return;
+    setBusyEventId(event.id);
+    try {
+      const { data, error } = await supabase.rpc('join_event', { p_event_id: event.id });
+      if (error) throw error;
+      const result = data as { status?: string; participant_count?: number } | null;
+      if (result?.status === 'full') {
+        Alert.alert(tr('activities.eventFull'), tr('activities.eventFullMessage'));
+        await refreshEvents();
+        return;
+      }
+      setEvents((current) => current.map((item) => item.id === event.id ? {
+        ...item,
+        joined_by_me: true,
+        participant_count: result?.participant_count ?? item.participant_count,
+      } : item));
+    } catch (error: unknown) {
+      Alert.alert(tr('common.error'), error instanceof Error ? error.message : tr('activities.eventJoinFailed'));
+    } finally {
+      setBusyEventId(null);
+    }
+  }, [busyEventId, refreshEvents, supabase, tr, user?.id]);
+
+  const leaveEvent = useCallback(async (event: CampusEvent) => {
+    if (!user?.id || busyEventId) return;
+    setBusyEventId(event.id);
+    try {
+      const { data, error } = await supabase.rpc('leave_event', { p_event_id: event.id });
+      if (error) throw error;
+      const result = data as { status?: string; participant_count?: number } | null;
+      setEvents((current) => current.map((item) => item.id === event.id ? {
+        ...item,
+        joined_by_me: false,
+        participant_count: result?.participant_count ?? Math.max(0, item.participant_count - 1),
+      } : item));
+    } catch (error: unknown) {
+      Alert.alert(tr('common.error'), error instanceof Error ? error.message : tr('activities.eventLeaveFailed'));
+    } finally {
+      setBusyEventId(null);
+    }
+  }, [busyEventId, supabase, tr, user?.id]);
+
+  const cancelEvent = (event: CampusEvent) => {
+    Alert.alert(tr('activities.eventCancel'), tr('activities.eventCancelConfirm'), [
+      { text: tr('common.cancel'), style: 'cancel' },
+      {
+        text: tr('activities.eventCancel'),
+        style: 'destructive',
+        onPress: async () => {
+          if (!user?.id || busyEventId) return;
+          setBusyEventId(event.id);
+          try {
+            const { data, error } = await supabase
+              .from('events')
+              .delete()
+              .eq('id', event.id)
+              .eq('creator_id', user.id)
+              .select('id')
+              .maybeSingle();
+
+            if (error) throw error;
+            if (!data) throw new Error(tr('activities.eventCancelFailed'));
+            setEvents((current) => current.filter((item) => item.id !== event.id));
+          } catch (error: unknown) {
+            Alert.alert(
+              tr('common.error'),
+              error instanceof Error ? error.message : tr('activities.eventCancelFailed'),
+            );
+          } finally {
+            setBusyEventId(null);
+          }
+        },
+      },
+    ]);
+  };
 
   const refresh = useCallback(async () => {
     setRefreshing(true);
@@ -209,16 +486,18 @@ export default function ActivitiesScreen() {
   const displayName = user?.fullName || user?.username || tr('common.student');
 
   return (
-    <Screen padded>
-      <ScreenHeader
-        title={tr('nav.activities')}
-        subtitle={tr('activities.subtitle')}
-        right={
-          activeTab === 'achievements' ? (
-            <Button label={tr('common.add')} icon="plus" size="sm" onPress={() => router.push('/achievement-editor')} />
-          ) : undefined
-        }
-      />
+    <Screen padded style={{ backgroundColor: colors.bg }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>
+        <View style={{ flex: 1, minWidth: 0, marginRight: 10 }}>
+          <Text style={{ color: colors.text, fontSize: 27, lineHeight: 33, fontWeight: '900' }} numberOfLines={1}>{tr('nav.activities')}</Text>
+          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 18, marginTop: 2 }} numberOfLines={2}>{tr('activities.subtitle')}</Text>
+        </View>
+        {activeTab === 'achievements' ? (
+          <Button label={tr('common.add')} icon="plus" size="sm" onPress={() => router.push('/achievement-editor')} />
+        ) : (
+          <CreateEventAction label={tr('activities.createEvent')} onPress={() => router.push('/create-event')} />
+        )}
+      </View>
 
       <UnderlineTabs
         tabs={[
@@ -308,17 +587,48 @@ export default function ActivitiesScreen() {
       ) : (
         <ScrollView
           showsVerticalScrollIndicator={false}
-          contentContainerStyle={{ flexGrow: 1, paddingTop: 18, paddingBottom: 112, justifyContent: 'center' }}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: 14, paddingBottom: 112 }}
+          refreshControl={
+            <RefreshControl refreshing={eventsRefreshing} onRefresh={refreshEvents} tintColor={colors.primary} colors={[colors.primary]} />
+          }
         >
-          <View style={{ alignItems: 'center', padding: 24, borderRadius: 22, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border }}>
-            <View style={{ width: 76, height: 76, borderRadius: 25, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginBottom: 18 }}>
-              <Icon name="calendar" size={34} color={colors.primary} />
+          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 20, marginBottom: 16 }}>{tr('activities.eventsIntro')}</Text>
+          {eventsLoading ? (
+            <View style={{ flex: 1, paddingVertical: 48, alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={{ color: colors.muted, marginTop: 10 }}>{tr('activities.loadingEvents')}</Text>
             </View>
-            <Text style={{ color: colors.text, fontSize: 19, fontWeight: '800', textAlign: 'center' }}>{tr('activities.eventsSoon')}</Text>
-            <Text style={[t.subtitle, { textAlign: 'center', lineHeight: 21, marginTop: 8, maxWidth: 280 }]}>
-              {tr('activities.eventsHint')}
-            </Text>
-          </View>
+          ) : eventsError ? (
+            <View style={{ alignItems: 'center', paddingVertical: 28 }}>
+              <Icon name="refresh-cw" size={26} color={colors.danger} />
+              <Text style={{ color: colors.text, fontWeight: '700', marginTop: 10 }}>{tr('activities.eventsLoadFailed')}</Text>
+              <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 5, lineHeight: 20 }}>{eventsError}</Text>
+              <Button label={tr('common.tryAgain')} onPress={refreshEvents} size="sm" style={{ marginTop: 14 }} />
+            </View>
+          ) : events.length === 0 ? (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 44 }}>
+              <View style={{ width: 76, height: 76, borderRadius: 25, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginBottom: 17 }}>
+                <Icon name="calendar" size={34} color={colors.primary} />
+              </View>
+              <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>{tr('activities.noEventsTitle')}</Text>
+              <Text style={{ color: colors.muted, textAlign: 'center', lineHeight: 21, marginTop: 8, maxWidth: 290 }}>{tr('activities.noEventsHint')}</Text>
+              <View style={{ marginTop: 18 }}><CreateEventAction label={tr('activities.createEvent')} onPress={() => router.push('/create-event')} /></View>
+            </View>
+          ) : (
+            <View>
+              {events.map((event) => (
+                <EventCard
+                  key={event.id}
+                  event={event}
+                  currentUserId={user?.id ?? ''}
+                  busy={busyEventId === event.id}
+                  onJoin={() => joinEvent(event)}
+                  onLeave={() => leaveEvent(event)}
+                  onCancel={() => cancelEvent(event)}
+                />
+              ))}
+            </View>
+          )}
         </ScrollView>
       )}
     </Screen>

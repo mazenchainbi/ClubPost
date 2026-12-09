@@ -1,4 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useColorScheme as useNativeWindColorScheme } from 'nativewind';
 import { Appearance, useColorScheme } from 'react-native';
 import { useUser } from '@clerk/expo';
 import {
@@ -29,6 +30,7 @@ function normalizeMode(value: unknown): ThemeMode {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
+  const { setColorScheme } = useNativeWindColorScheme();
   const { user, isLoaded } = useUser();
   const deviceScheme = useColorScheme() === 'dark' ? 'dark' : 'light';
   const [mode, setModeState] = useState<ThemeMode>(() => normalizeMode(user?.unsafeMetadata?.themePreference));
@@ -50,9 +52,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   // Keep that native appearance in sync with ClubPost's in-app preference.
   // 'auto' restores the user's device setting when the preference is System.
   useEffect(() => {
-    if (!isLoaded) return;
-    Appearance.setColorScheme(mode === 'system' ? 'auto' : mode);
-  }, [isLoaded, mode]);
+  if (!isLoaded) return;
+
+  setColorScheme(mode);
+}, [isLoaded, mode, setColorScheme]);
 
   const resolvedMode: ColorScheme = mode === 'system' ? deviceScheme : mode;
   const palette = useMemo(() => getThemeColors(resolvedMode), [resolvedMode]);

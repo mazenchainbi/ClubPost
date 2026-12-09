@@ -44,7 +44,9 @@ function LikeButton({
       accessibilityState={{ selected: liked, disabled }}
       style={({ pressed }) => ({
         flexDirection: 'row',
+        flexWrap: 'nowrap',
         alignItems: 'center',
+        justifyContent: 'center',
         minHeight: 38,
         borderRadius: 999,
         paddingHorizontal: 12,
@@ -55,15 +57,49 @@ function LikeButton({
         opacity: pressed ? 0.78 : disabled ? 0.55 : 1,
       })}
     >
-      <Animated.View style={{ transform: [{ scale }] }}>
-        <Icon name="heart" size={19} color={liked ? colors.like : colors.muted} filled={liked} strokeWidth={liked ? 2.2 : 1.8} />
-      </Animated.View>
-      <Text style={{ marginLeft: 7, fontWeight: '800', fontSize: 13, color: liked ? colors.like : colors.navy, fontVariant: ['tabular-nums'] }}>
-        {count}
-      </Text>
-      <Text style={{ marginLeft: 4, fontWeight: '600', fontSize: 12, color: liked ? colors.like : colors.muted }}>
-        {count === 1 ? tr('post.like') : tr('post.likes')}
-      </Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          flexWrap: 'nowrap',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
+        <Animated.View
+          style={{
+            width: 20,
+            height: 20,
+            alignItems: 'center',
+            justifyContent: 'center',
+            transform: [{ scale }],
+          }}
+        >
+          <Icon
+            name="heart"
+            size={19}
+            color={liked ? colors.like : colors.muted}
+            filled={liked}
+            strokeWidth={liked ? 2.2 : 1.8}
+          />
+        </Animated.View>
+        <Text
+          numberOfLines={1}
+          style={{
+            marginLeft: 6,
+            flexShrink: 0,
+            fontWeight: '800',
+            fontSize: 13,
+            lineHeight: 18,
+            color: liked ? colors.like : colors.navy,
+            fontVariant: ['tabular-nums'],
+            includeFontPadding: false,
+            textAlign: 'left',
+            textAlignVertical: 'center',
+          }}
+        >
+          {count}
+        </Text>
+      </View>
     </Pressable>
   );
 }
@@ -190,8 +226,9 @@ export default function PostCard({
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
+              alignSelf: 'center',
               height: 40,
-              minWidth: 104,
+              minWidth: 112,
               borderRadius: 999,
               paddingHorizontal: 14,
               backgroundColor: pressed ? colors.tint : colors.surface,
@@ -200,18 +237,30 @@ export default function PostCard({
               opacity: pressed ? 0.8 : 1,
             })}
           >
-            <Icon name="share" size={17} color={colors.muted} />
-            <Text
+            <View
               style={{
-                color: colors.muted,
-                fontSize: 12,
-                lineHeight: 18,
-                fontWeight: '700',
-                marginLeft: 7,
-                includeFontPadding: false,
-                textAlignVertical: 'center',
+                height: 20,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
               }}
-            >{tr('post.share')}</Text>
+            >
+              <Icon name="share" size={17} color={colors.muted} />
+              <Text
+                style={{
+                  color: colors.muted,
+                  fontSize: 12,
+                  lineHeight: 18,
+                  fontWeight: '700',
+                  marginLeft: 8,
+                  includeFontPadding: false,
+                  textAlignVertical: 'center',
+                  flexShrink: 0,
+                }}
+              >
+                {tr('post.share')}
+              </Text>
+            </View>
           </Pressable>
         </View>
       </Card>
