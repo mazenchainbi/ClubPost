@@ -7,6 +7,7 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth, useUser } from '@clerk/expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../../lib/supabase';
+import { stopBackgroundLocationSharing } from '../../../lib/live-location';
 import { useApp } from '../../../lib/app-context';
 import { SUPPORT_EMAIL } from '../../../lib/config';
 import { radii } from '../../../lib/theme';
@@ -147,7 +148,22 @@ export default function ProfileScreen() {
         text: tr('profile.logout'),
         style: 'destructive',
         onPress: () => {
-          signOut().catch((e: unknown) => Alert.alert(tr('common.error'), e instanceof Error ? e.message : tr('profile.logoutFailed')));
+          void (async () => {
+            try {
+              // A signed-out device must not keep a background location task running.
+              await stopBackgroundLocationSharing();
+            } catch (cleanupError) {
+              console.warn('[live-location] Could not stop background sharing on sign-out:', cleanupError);
+            }
+            try {
+              await signOut();
+            } catch (signOutError: unknown) {
+              Alert.alert(
+                tr('common.error'),
+                signOutError instanceof Error ? signOutError.message : tr('profile.logoutFailed'),
+              );
+            }
+          })();
         },
       },
     ]);

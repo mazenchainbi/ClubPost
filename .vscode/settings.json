@@ -1,5 +1,6 @@
 {
   "java.gradle.buildServer.enabled": "off",
   "gradle.autoDetect": "off",
-  "gradle.nestedProjects": false
+  "gradle.nestedProjects": false,
+  "java.compile.nullAnalysis.mode": "automatic"
 }

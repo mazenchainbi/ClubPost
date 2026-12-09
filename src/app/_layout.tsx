@@ -4,6 +4,7 @@ import { Stack } from 'expo-router';
 import { Platform } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import '../../global.css';
+import '../../lib/live-location'; // Register the Expo background location task at app startup.
 import { AppProvider } from '../../lib/app-context';
 import { ThemeProvider, useTheme } from '../../lib/theme-context';
 import { LanguageProvider, useLanguage } from '../../lib/language-context';
@@ -41,6 +42,7 @@ function RootNavigator() {
         <Stack.Screen name="create-project" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="project/[id]" options={{ animation: Platform.OS === 'android' ? 'slide_from_right' : 'default' }} />
         <Stack.Screen name="chat/[conversationId]" />
+        <Stack.Screen name="live-location/[conversationId]" options={{ animation: Platform.OS === 'android' ? 'slide_from_right' : 'default' }} />
         <Stack.Screen name="club/[id]" />
         <Stack.Screen name="discussion/[id]" />
         <Stack.Screen name="achievement-editor" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />

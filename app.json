@@ -51,17 +51,37 @@
           "supportsRTL": true,
           "forcesRTL": false,
           "supportedLocales": {
-            "ios": ["en", "fr", "ar"],
-            "android": ["en", "fr", "ar"]
+            "ios": [
+              "en",
+              "fr",
+              "ar"
+            ],
+            "android": [
+              "en",
+              "fr",
+              "ar"
+            ]
           }
         }
       ],
       "expo-secure-store",
-      "expo-web-browser"
+      "expo-web-browser",
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "Allow ClubPost to share your live location with the other participant in a session. Sharing is temporary and can be stopped at any time.",
+          "locationAlwaysAndWhenInUsePermission": "Allow ClubPost to continue sharing your live location with the other participant while you use another app or lock your phone. Sharing is temporary and can be stopped at any time.",
+          "isIosBackgroundLocationEnabled": true,
+          "isAndroidBackgroundLocationEnabled": true,
+          "isAndroidForegroundServiceEnabled": true
+        }
+      ],
+      "@maplibre/maplibre-react-native"
     ],
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "newArchEnabled": true
   }
 }

@@ -11,7 +11,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { useLocalSearchParams, useRouter } from 'expo-router';
+import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
@@ -23,13 +23,21 @@ import Banner from '../../../components/ui/Banner';
 import Icon from '../../../components/ui/Icon';
 
 type MessageRow = {
-  id: number;
-  conversation_id: number;
+  id: string;
   sender_id: string;
-  sender_type: 'student' | 'club';
   content: string;
   created_at: string;
 };
+
+type DirectConversationState = {
+  id: string;
+  participant_one_id: string;
+  participant_two_id: string;
+  created_by: string;
+  status: 'pending' | 'accepted' | 'declined';
+};
+
+type PendingLocationInvitation = { id: string; requester_id: string; expires_at: string };
 
 type ChatItem =
   | { type: 'day'; key: string; label: string }
@@ -44,16 +52,23 @@ export default function ChatScreen() {
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboard();
   const listRef = useRef<FlatList<ChatItem>>(null);
-  const initialIds = useRef<Set<number> | null>(null); // ids present when the chat first loaded
+  const initialIds = useRef<Set<string> | null>(null); // ids present when the chat first loaded
   const supabase = useSupabase();
   const { user } = useUser();
   const params = useLocalSearchParams<{
     conversationId: string;
     title?: string;
     clubOwnerId?: string;
+    conversationType?: string;
+    peerAvatarUrl?: string;
   }>();
 
-  const conversationId = Number(params.conversationId);
+  const conversationId = String(params.conversationId ?? '');
+  const isDirectConversation = params.conversationType === 'direct';
+  const clubConversationId = Number(conversationId);
+  const validConversationId = isDirectConversation
+    ? /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(conversationId)
+    : Number.isSafeInteger(clubConversationId) && clubConversationId > 0;
   const title = params.title ?? tr('chat.titleFallback');
   const userId = user?.id;
   const senderType: 'student' | 'club' =
@@ -64,92 +79,291 @@ export default function ChatScreen() {
   const [loading, setLoading] = useState(true);
   const [sending, setSending] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
+  const [pendingLocationInvitation, setPendingLocationInvitation] = useState<PendingLocationInvitation | null>(null);
+  const [directConversation, setDirectConversation] = useState<DirectConversationState | null>(null);
+  const [requestActionLoading, setRequestActionLoading] = useState(false);
 
-  const loadMessages = useCallback(async () => {
-    if (!Number.isFinite(conversationId)) return;
+  const loadPendingLocationInvitation = useCallback(async () => {
+    if (isDirectConversation || !userId || !validConversationId) {
+      setPendingLocationInvitation(null);
+      return;
+    }
+
+    try {
+      const { data, error } = await supabase
+        .from('live_location_sessions')
+        .select('id, requester_id, expires_at')
+        .eq('conversation_id', clubConversationId)
+        .eq('recipient_id', userId)
+        .eq('status', 'pending')
+        .gt('expires_at', new Date().toISOString())
+        .order('created_at', { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      if (!error) setPendingLocationInvitation((data as PendingLocationInvitation | null) ?? null);
+    } catch (queryError) {
+      console.warn('[live-location] Could not refresh the pending invitation:', queryError);
+    }
+  }, [supabase, userId, isDirectConversation, validConversationId, clubConversationId]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (isDirectConversation) return;
+      void loadPendingLocationInvitation();
+      const poll = setInterval(() => void loadPendingLocationInvitation(), 5_000);
+      return () => clearInterval(poll);
+    }, [loadPendingLocationInvitation, isDirectConversation]),
+  );
+
+  const loadDirectConversation = useCallback(async () => {
+    if (!isDirectConversation || !validConversationId || !userId) {
+      setDirectConversation(null);
+      return;
+    }
+
     const { data, error } = await supabase
-      .from('messages')
-      .select('id, conversation_id, sender_id, sender_type, content, created_at')
-      .eq('conversation_id', conversationId)
-      .order('created_at', { ascending: true })
-      .limit(200);
+      .from('direct_conversations')
+      .select('id, participant_one_id, participant_two_id, created_by, status')
+      .eq('id', conversationId)
+      .maybeSingle();
 
     if (error) {
       setErrorMsg(error.message);
+      return;
+    }
+    if (!data) {
+      setErrorMsg(tr('messages.directConversationUnavailable'));
+      return;
+    }
+    setDirectConversation(data as DirectConversationState);
+  }, [supabase, conversationId, isDirectConversation, validConversationId, userId, tr]);
+
+  const loadMessages = useCallback(async () => {
+    if (!validConversationId) {
+      setErrorMsg(tr('chat.invalidConversation'));
+      setLoading(false);
+      return;
+    }
+
+    if (isDirectConversation) {
+      const { data, error } = await supabase
+        .from('direct_messages')
+        .select('id, direct_conversation_id, sender_id, content, created_at')
+        .eq('direct_conversation_id', conversationId)
+        .order('created_at', { ascending: true })
+        .limit(200);
+
+      if (error) {
+        setErrorMsg(error.message);
+      } else {
+        setErrorMsg(null);
+        const rows = (data ?? []).map((row: any) => ({
+          id: String(row.id),
+          sender_id: row.sender_id,
+          content: row.content,
+          created_at: row.created_at,
+        })) as MessageRow[];
+        if (!initialIds.current) initialIds.current = new Set(rows.map((r) => r.id));
+        setMessages(rows);
+      }
     } else {
-      setErrorMsg(null);
-      const rows = (data ?? []) as MessageRow[];
-      if (!initialIds.current) initialIds.current = new Set(rows.map((r) => r.id));
-      setMessages(rows);
+      const { data, error } = await supabase
+        .from('messages')
+        .select('id, conversation_id, sender_id, sender_type, content, created_at')
+        .eq('conversation_id', clubConversationId)
+        .order('created_at', { ascending: true })
+        .limit(200);
+
+      if (error) {
+        setErrorMsg(error.message);
+      } else {
+        setErrorMsg(null);
+        const rows = (data ?? []).map((row: any) => ({
+          id: String(row.id),
+          sender_id: row.sender_id,
+          content: row.content,
+          created_at: row.created_at,
+        })) as MessageRow[];
+        if (!initialIds.current) initialIds.current = new Set(rows.map((r) => r.id));
+        setMessages(rows);
+      }
     }
     setLoading(false);
-  }, [supabase, conversationId]);
+  }, [supabase, conversationId, isDirectConversation, validConversationId, clubConversationId, tr]);
 
   useEffect(() => {
-    loadMessages();
-  }, [loadMessages]);
+    void loadMessages();
+    if (isDirectConversation) void loadDirectConversation();
+  }, [loadMessages, loadDirectConversation, isDirectConversation]);
 
   useEffect(() => {
-    if (!Number.isFinite(conversationId)) return;
+    if (!validConversationId) return;
 
-    const channel = supabase
-      .channel(`room-${conversationId}`)
-      .on(
+    let channel = supabase.channel(`${isDirectConversation ? 'direct-room' : 'room'}-${conversationId}`);
+    if (isDirectConversation) {
+      channel = channel.on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'direct_conversations',
+          filter: `id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const updated = payload.new as DirectConversationState;
+          setDirectConversation(updated);
+        },
+      );
+      channel = channel.on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'direct_messages',
+          filter: `direct_conversation_id=eq.${conversationId}`,
+        },
+        (payload) => {
+          const row = payload.new as { id: string; sender_id: string; content: string; created_at: string };
+          const incoming: MessageRow = {
+            id: String(row.id),
+            sender_id: row.sender_id,
+            content: row.content,
+            created_at: row.created_at,
+          };
+          setMessages((prev) => (prev.some((message) => message.id === incoming.id) ? prev : [...prev, incoming]));
+        },
+      );
+    } else {
+      channel = channel.on(
         'postgres_changes',
         {
           event: 'INSERT',
           schema: 'public',
           table: 'messages',
-          filter: `conversation_id=eq.${conversationId}`,
+          filter: `conversation_id=eq.${clubConversationId}`,
         },
         (payload) => {
-          const incoming = payload.new as MessageRow;
-          setMessages((prev) => (prev.some((m) => m.id === incoming.id) ? prev : [...prev, incoming]));
-        }
-      )
-      .subscribe();
+          const row = payload.new as { id: number; sender_id: string; content: string; created_at: string };
+          const incoming: MessageRow = {
+            id: String(row.id),
+            sender_id: row.sender_id,
+            content: row.content,
+            created_at: row.created_at,
+          };
+          setMessages((prev) => (prev.some((message) => message.id === incoming.id) ? prev : [...prev, incoming]));
+        },
+      );
+    }
+    channel.subscribe();
 
     return () => {
-      supabase.removeChannel(channel);
+      void supabase.removeChannel(channel);
     };
-  }, [supabase, conversationId]);
+  }, [supabase, conversationId, isDirectConversation, validConversationId, clubConversationId]);
 
-  // Keep the latest message visible when the keyboard opens
-  useEffect(() => {
-    if (keyboard.open) setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
-  }, [keyboard.open]);
+  const acceptMessageRequest = useCallback(async () => {
+    if (!directConversation || !userId || requestActionLoading) return;
+    setRequestActionLoading(true);
+    setErrorMsg(null);
+    try {
+      const { error } = await supabase.rpc('accept_direct_message_request', {
+        p_conversation_id: conversationId,
+      });
+      if (error) throw new Error(error.message);
+      setDirectConversation({ ...directConversation, status: 'accepted' });
+    } catch (error: unknown) {
+      setErrorMsg(error instanceof Error ? error.message : tr('common.error'));
+    } finally {
+      setRequestActionLoading(false);
+    }
+  }, [supabase, conversationId, directConversation, userId, requestActionLoading, tr]);
+
+  const declineMessageRequest = useCallback(async () => {
+    if (!directConversation || !userId || requestActionLoading) return;
+    setRequestActionLoading(true);
+    setErrorMsg(null);
+    try {
+      const { error } = await supabase.rpc('decline_direct_message_request', {
+        p_conversation_id: conversationId,
+      });
+      if (error) throw new Error(error.message);
+      router.replace('/(tabs)/messages');
+    } catch (error: unknown) {
+      setErrorMsg(error instanceof Error ? error.message : tr('common.error'));
+    } finally {
+      setRequestActionLoading(false);
+    }
+  }, [supabase, conversationId, directConversation, userId, requestActionLoading, router, tr]);
 
   const sendMessage = async () => {
     const trimmed = text.trim();
-    if (!trimmed || !userId || sending || !Number.isFinite(conversationId)) return;
+    if (!trimmed || !userId || sending || !validConversationId || !canCompose) return;
 
     setSending(true);
     setErrorMsg(null);
     setText('');
 
-    const { data, error } = await supabase
-      .from('messages')
-      .insert({
-        conversation_id: conversationId,
-        sender_id: userId,
-        sender_type: senderType,
-        content: trimmed,
-      })
-      .select('id, conversation_id, sender_id, sender_type, content, created_at')
-      .single();
+    try {
+      if (isDirectConversation) {
+        const { data, error } = await supabase.rpc('send_direct_message', {
+          p_conversation_id: conversationId,
+          p_content: trimmed,
+        });
+        if (error) throw new Error(error.message);
 
-    setSending(false);
+        const rawMessage = (Array.isArray(data) ? data[0] : data) as {
+          id: string;
+          sender_id: string;
+          content: string;
+          created_at: string;
+        } | null;
+        if (rawMessage) {
+          const incoming: MessageRow = {
+            id: String(rawMessage.id),
+            sender_id: rawMessage.sender_id,
+            content: rawMessage.content,
+            created_at: rawMessage.created_at,
+          };
+          setMessages((prev) => (prev.some((message) => message.id === incoming.id) ? prev : [...prev, incoming]));
+        } else {
+          await loadMessages();
+        }
+        return;
+      }
 
-    if (error) {
-      setErrorMsg(error.message);
+      const { data, error } = await supabase
+        .from('messages')
+        .insert({
+          conversation_id: clubConversationId,
+          sender_id: userId,
+          sender_type: senderType,
+          content: trimmed,
+        })
+        .select('id, conversation_id, sender_id, sender_type, content, created_at')
+        .single();
+      if (error) throw new Error(error.message);
+      if (data) {
+        const incoming: MessageRow = {
+          id: String(data.id),
+          sender_id: data.sender_id,
+          content: data.content,
+          created_at: data.created_at,
+        };
+        setMessages((prev) => (prev.some((message) => message.id === incoming.id) ? prev : [...prev, incoming]));
+      }
+    } catch (error: unknown) {
+      setErrorMsg(error instanceof Error ? error.message : tr('common.error'));
       setText(trimmed);
-      return;
-    }
-
-    if (data) {
-      setMessages((prev) => (prev.some((m) => m.id === data.id) ? prev : [...prev, data as MessageRow]));
+    } finally {
+      setSending(false);
     }
   };
+
+  // Keep the latest message visible when the keyboard opens
+  useEffect(() => {
+    if (keyboard.open) setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 60);
+  }, [keyboard.open]);
 
   // Messages interleaved with a date separator whenever the day changes
   const items = useMemo<ChatItem[]>(() => {
@@ -166,7 +380,21 @@ export default function ChatScreen() {
     return out;
   }, [messages, language]);
 
-  const canSend = !!text.trim() && !sending;
+  const isPendingRecipient = Boolean(
+    isDirectConversation && directConversation?.status === 'pending' && directConversation.created_by !== userId,
+  );
+  const isPendingInitiatorAfterFirstMessage = Boolean(
+    isDirectConversation &&
+      directConversation?.status === 'pending' &&
+      directConversation.created_by === userId &&
+      messages.length > 0,
+  );
+  const directConversationReady = !isDirectConversation || Boolean(directConversation);
+  const canCompose =
+    directConversationReady &&
+    (!isDirectConversation || directConversation?.status === 'accepted' ||
+      (directConversation?.status === 'pending' && directConversation.created_by === userId && messages.length === 0));
+  const canSend = !!text.trim() && !sending && canCompose;
 
   // Android (edge-to-edge) does not resize for the keyboard, so lift the composer ourselves.
   // iOS is handled by KeyboardAvoidingView.
@@ -205,11 +433,96 @@ export default function ChatScreen() {
         >
           <Icon name="arrow-left" size={24} color={colors.navy} />
         </Pressable>
-        <Avatar name={title} size={40} />
+        <Avatar url={isDirectConversation ? params.peerAvatarUrl : undefined} name={title} size={40} kind={isDirectConversation ? 'user' : 'club'} />
         <Text style={{ flex: 1, marginLeft: 12, fontSize: 17, fontWeight: '700', color: colors.navy }} numberOfLines={1}>
           {title}
         </Text>
+        {!isDirectConversation ? (
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: '/live-location/[conversationId]',
+              params: { conversationId: String(conversationId), title },
+            })
+          }
+          hitSlop={10}
+          accessibilityRole="button"
+          accessibilityLabel={tr('chat.liveLocation')}
+          style={{ width: 40, height: 40, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.tint }}
+        >
+          <Icon name="map-pin" size={21} color={colors.primary} />
+        </Pressable>
+        ) : null}
       </View>
+
+      {!isDirectConversation && pendingLocationInvitation && (
+        <Pressable
+          onPress={() =>
+            router.push({
+              pathname: '/live-location/[conversationId]',
+              params: { conversationId: String(conversationId), title },
+            })
+          }
+          accessibilityRole="button"
+          style={{
+            marginHorizontal: 16,
+            marginTop: 10,
+            padding: 13,
+            borderRadius: 15,
+            flexDirection: 'row',
+            alignItems: 'center',
+            backgroundColor: colors.tint,
+            borderWidth: 1,
+            borderColor: colors.tintStrong,
+          }}
+        >
+          <Icon name="map-pin" size={21} color={colors.primary} />
+          <View style={{ flex: 1, marginLeft: 10 }}>
+            <Text style={{ color: colors.navy, fontWeight: '800', fontSize: 13 }}>
+              {tr('liveLocation.invitationTitle')}
+            </Text>
+            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 3 }}>
+              {tr('liveLocation.openInvitation')}
+            </Text>
+          </View>
+          <Icon name="chevron-right" size={19} color={colors.primary} />
+        </Pressable>
+      )}
+
+      {isDirectConversation && isPendingRecipient ? (
+        <View style={{ marginHorizontal: 16, marginTop: 12, padding: 14, borderRadius: 16, backgroundColor: colors.warningBg, borderWidth: 1, borderColor: colors.warningBorder }}>
+          <Text style={{ color: colors.navy, fontWeight: '800', fontSize: 14 }}>{tr('messages.messageRequestTitle')}</Text>
+          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 5 }}>{tr('messages.messageRequestHint')}</Text>
+          <View style={{ flexDirection: 'row', marginTop: 12 }}>
+            <Pressable
+              onPress={() => void acceptMessageRequest()}
+              disabled={requestActionLoading}
+              style={{ flex: 1, paddingVertical: 11, borderRadius: 12, backgroundColor: colors.primary, alignItems: 'center', marginRight: 8, opacity: requestActionLoading ? 0.6 : 1 }}
+            >
+              {requestActionLoading ? <ActivityIndicator color={colors.onPrimary} /> : <Text style={{ color: colors.onPrimary, fontWeight: '800' }}>{tr('messages.acceptRequest')}</Text>}
+            </Pressable>
+            <Pressable
+              onPress={() => void declineMessageRequest()}
+              disabled={requestActionLoading}
+              style={{ flex: 1, paddingVertical: 11, borderRadius: 12, backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, alignItems: 'center', opacity: requestActionLoading ? 0.6 : 1 }}
+            >
+              <Text style={{ color: colors.danger, fontWeight: '800' }}>{tr('messages.declineRequest')}</Text>
+            </Pressable>
+          </View>
+        </View>
+      ) : null}
+
+      {isDirectConversation && directConversation?.status === 'pending' && directConversation.created_by === userId && messages.length > 0 ? (
+        <View style={{ marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: colors.tint }}>
+          <Text style={{ color: colors.navy, fontSize: 13, textAlign: 'center' }}>{tr('messages.waitingForRequestAcceptance')}</Text>
+        </View>
+      ) : null}
+
+      {isDirectConversation && directConversation?.status === 'declined' ? (
+        <View style={{ marginHorizontal: 16, marginTop: 12, padding: 12, borderRadius: 14, backgroundColor: colors.dangerBg }}>
+          <Text style={{ color: colors.danger, fontSize: 13, textAlign: 'center' }}>{tr('messages.requestWasDeclined')}</Text>
+        </View>
+      ) : null}
 
       {errorMsg && (
         <View style={{ marginHorizontal: 20, marginTop: 12 }}>
@@ -263,7 +576,7 @@ export default function ChatScreen() {
                 }}
               >
                 {!isMine && (
-                  <View style={{ width: 28, marginRight: 8 }}>{endsGroup ? <Avatar name={title} size={28} /> : null}</View>
+                  <View style={{ width: 28, marginRight: 8 }}>{endsGroup ? <Avatar url={isDirectConversation ? params.peerAvatarUrl : undefined} name={title} size={28} kind={isDirectConversation ? 'user' : 'club'} /> : null}</View>
                 )}
                 <View
                   style={{
@@ -303,6 +616,13 @@ export default function ChatScreen() {
       )}
 
       {/* Composer */}
+      {isDirectConversation && (isPendingRecipient || isPendingInitiatorAfterFirstMessage || directConversation?.status === 'declined') ? (
+        <View style={{ paddingHorizontal: 20, paddingTop: 14, paddingBottom: Math.max(insets.bottom, 16), backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border }}>
+          <Text style={{ color: colors.muted, textAlign: 'center', fontSize: 13, lineHeight: 19 }}>
+            {directConversation?.status === 'declined' ? tr('messages.requestWasDeclined') : isPendingRecipient ? tr('messages.acceptToReply') : tr('messages.waitingForRequestAcceptance')}
+          </Text>
+        </View>
+      ) : (
       <View
         style={{
           flexDirection: 'row',
@@ -373,6 +693,7 @@ export default function ChatScreen() {
           )}
         </Pressable>
       </View>
+      )}
     </KeyboardAvoidingView>
   );
 }
