@@ -21,7 +21,7 @@ import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
 import Avatar from '../../../components/Avatar';
 
-type ActivityTab = 'achievements' | 'events';
+type ActivityTab = 'achievements' | 'build' | 'events';
 
 type UserAchievement = {
   id: string;
@@ -36,6 +36,25 @@ type UserAchievement = {
 };
 
 type EventCategory = 'project' | 'workshop' | 'meetup' | 'football' | 'other';
+
+
+type CollabProject = {
+  id: string;
+  owner_id: string;
+  owner_name: string;
+  owner_avatar_url: string | null;
+  title: string;
+  description: string;
+  project_url: string | null;
+  required_roles: string[];
+  skills: string[];
+  max_members: number;
+  member_count: number;
+  status: 'recruiting' | 'paused' | 'completed' | 'cancelled';
+  is_member: boolean;
+  application_status: 'pending' | 'accepted' | 'rejected' | 'withdrawn' | null;
+  created_at: string;
+};
 
 type CampusEvent = {
   id: string;
@@ -265,6 +284,100 @@ function EventCard({
   );
 }
 
+
+function ProjectCard({ project, onPress }: { project: CollabProject; onPress: () => void }) {
+  const { colors, shadows } = useTheme();
+  const { t: tr } = useLanguage();
+  const full = project.member_count >= project.max_members;
+  const recruiting = project.status === 'recruiting' && !full;
+  const statusLabel = project.status === 'completed'
+    ? tr('projects.completed')
+    : project.status === 'paused'
+      ? tr('projects.paused')
+      : full
+        ? tr('projects.full')
+        : tr('projects.recruiting');
+
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={tr('projects.openProject', { title: project.title })}
+      style={{
+        backgroundColor: colors.surface,
+        borderRadius: 19,
+        borderWidth: 1,
+        borderColor: colors.border,
+        padding: 16,
+        marginBottom: 12,
+        ...shadows.card,
+      }}
+    >
+      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ width: 42, height: 42, borderRadius: 13, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginRight: 10 }}>
+          <Icon name="code" size={21} color={colors.primary} />
+        </View>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={{ color: colors.text, fontSize: 16, lineHeight: 21, fontWeight: '900' }} numberOfLines={2}>{project.title}</Text>
+          <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 4 }}>
+            <Avatar url={project.owner_avatar_url} name={project.owner_name} size={17} kind="user" />
+            <Text style={{ color: colors.muted, fontSize: 11, marginLeft: 6, flex: 1 }} numberOfLines={1}>
+              {tr('projects.createdBy', { name: project.owner_name || tr('common.student') })}
+            </Text>
+          </View>
+        </View>
+        <View style={{ marginLeft: 8, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 999, backgroundColor: recruiting ? colors.tint : colors.surfaceAlt }}>
+          <Text style={{ color: recruiting ? colors.primary : colors.muted, fontSize: 10, fontWeight: '800' }}>{statusLabel}</Text>
+        </View>
+      </View>
+
+      <Text style={{ color: colors.text, fontSize: 13, lineHeight: 20, marginTop: 12 }} numberOfLines={3}>{project.description}</Text>
+
+      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, marginTop: 12 }}>
+        {project.required_roles.slice(0, 3).map((role) => (
+          <View key={role} style={{ backgroundColor: colors.tint, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 999 }}>
+            <Text style={{ color: colors.primary, fontSize: 10, fontWeight: '800' }}>{role}</Text>
+          </View>
+        ))}
+        {project.required_roles.length > 3 ? (
+          <View style={{ backgroundColor: colors.surfaceAlt, paddingHorizontal: 9, paddingVertical: 6, borderRadius: 999 }}>
+            <Text style={{ color: colors.muted, fontSize: 10, fontWeight: '800' }}>+{project.required_roles.length - 3}</Text>
+          </View>
+        ) : null}
+      </View>
+
+      <View style={{ height: 1, backgroundColor: colors.border, marginVertical: 13 }} />
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Icon name="users" size={16} color={colors.muted} />
+          <Text style={{ color: colors.text, fontSize: 12, fontWeight: '800', marginLeft: 7 }}>
+            {tr('projects.teamSize', { count: project.member_count, capacity: project.max_members })}
+          </Text>
+        </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800', marginRight: 4 }}>{tr('projects.viewProject')}</Text>
+          <Icon name="chevron-right" size={16} color={colors.primary} />
+        </View>
+      </View>
+    </Pressable>
+  );
+}
+
+function CreateProjectAction({ label, onPress }: { label: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={{ minHeight: 40, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', paddingHorizontal: 13, borderRadius: 13, backgroundColor: colors.primary }}
+    >
+      <Icon name="plus" size={15} color={colors.onPrimary} />
+      <Text style={{ color: colors.onPrimary, fontSize: 12, fontWeight: '800', marginLeft: 5 }}>{label}</Text>
+    </Pressable>
+  );
+}
+
 function CreateEventAction({ label, onPress }: { label: string; onPress: () => void }) {
   const { colors } = useTheme();
   return (
@@ -292,6 +405,10 @@ export default function ActivitiesScreen() {
   const [refreshing, setRefreshing] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [events, setEvents] = useState<CampusEvent[]>([]);
+  const [projects, setProjects] = useState<CollabProject[]>([]);
+  const [projectsLoading, setProjectsLoading] = useState(false);
+  const [projectsRefreshing, setProjectsRefreshing] = useState(false);
+  const [projectsError, setProjectsError] = useState<string | null>(null);
   const [eventsLoading, setEventsLoading] = useState(false);
   const [eventsRefreshing, setEventsRefreshing] = useState(false);
   const [eventsError, setEventsError] = useState<string | null>(null);
@@ -336,6 +453,46 @@ export default function ActivitiesScreen() {
     if (error) throw error;
     return (data ?? []) as CampusEvent[];
   }, [supabase]);
+
+  const fetchProjects = useCallback(async () => {
+    const { data, error } = await supabase.rpc('get_collab_projects');
+    if (error) throw error;
+    return (data ?? []) as CollabProject[];
+  }, [supabase]);
+
+  useFocusEffect(
+    useCallback(() => {
+      if (activeTab !== 'build') return undefined;
+      let mounted = true;
+      setProjectsLoading(true);
+      fetchProjects()
+        .then((rows) => {
+          if (!mounted) return;
+          setProjects(rows);
+          setProjectsError(null);
+        })
+        .catch((error: unknown) => {
+          if (!mounted) return;
+          setProjectsError(error instanceof Error ? error.message : tr('projects.loadFailed'));
+        })
+        .finally(() => {
+          if (mounted) setProjectsLoading(false);
+        });
+      return () => { mounted = false; };
+    }, [activeTab, fetchProjects, tr])
+  );
+
+  const refreshProjects = useCallback(async () => {
+    setProjectsRefreshing(true);
+    try {
+      setProjects(await fetchProjects());
+      setProjectsError(null);
+    } catch (error: unknown) {
+      setProjectsError(error instanceof Error ? error.message : tr('projects.loadFailed'));
+    } finally {
+      setProjectsRefreshing(false);
+    }
+  }, [fetchProjects, tr]);
 
   useFocusEffect(
     useCallback(() => {
@@ -494,6 +651,8 @@ export default function ActivitiesScreen() {
         </View>
         {activeTab === 'achievements' ? (
           <Button label={tr('common.add')} icon="plus" size="sm" onPress={() => router.push('/achievement-editor')} />
+        ) : activeTab === 'build' ? (
+          <CreateProjectAction label={tr('projects.create')} onPress={() => router.push('/create-project')} />
         ) : (
           <CreateEventAction label={tr('activities.createEvent')} onPress={() => router.push('/create-event')} />
         )}
@@ -502,6 +661,7 @@ export default function ActivitiesScreen() {
       <UnderlineTabs
         tabs={[
           { key: 'achievements', label: tr('activities.achievements') },
+          { key: 'build', label: tr('activities.buildTogether') },
           { key: 'events', label: tr('activities.events') },
         ]}
         value={activeTab}
@@ -582,6 +742,48 @@ export default function ActivitiesScreen() {
                 />
               ))}
             </>
+          )}
+        </ScrollView>
+      ) : activeTab === 'build' ? (
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ flexGrow: 1, paddingTop: 14, paddingBottom: 112 }}
+          refreshControl={
+            <RefreshControl refreshing={projectsRefreshing} onRefresh={refreshProjects} tintColor={colors.primary} colors={[colors.primary]} />
+          }
+        >
+          <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 20, marginBottom: 16 }}>{tr('projects.intro')}</Text>
+          {projectsLoading ? (
+            <View style={{ flex: 1, paddingVertical: 48, alignItems: 'center', justifyContent: 'center' }}>
+              <ActivityIndicator size="large" color={colors.primary} />
+              <Text style={{ color: colors.muted, marginTop: 10 }}>{tr('projects.loading')}</Text>
+            </View>
+          ) : projectsError ? (
+            <View style={{ alignItems: 'center', paddingVertical: 28 }}>
+              <Icon name="refresh-cw" size={26} color={colors.danger} />
+              <Text style={{ color: colors.text, fontWeight: '700', marginTop: 10 }}>{tr('projects.loadFailed')}</Text>
+              <Text style={{ color: colors.muted, textAlign: 'center', marginTop: 5, lineHeight: 20 }}>{projectsError}</Text>
+              <Button label={tr('common.tryAgain')} onPress={refreshProjects} size="sm" style={{ marginTop: 14 }} />
+            </View>
+          ) : projects.length === 0 ? (
+            <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 22, paddingVertical: 44 }}>
+              <View style={{ width: 76, height: 76, borderRadius: 25, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginBottom: 17 }}>
+                <Icon name="code" size={34} color={colors.primary} />
+              </View>
+              <Text style={{ color: colors.text, fontSize: 18, fontWeight: '800', textAlign: 'center' }}>{tr('projects.emptyTitle')}</Text>
+              <Text style={{ color: colors.muted, textAlign: 'center', lineHeight: 21, marginTop: 8, maxWidth: 300 }}>{tr('projects.emptyHint')}</Text>
+              <View style={{ marginTop: 18 }}><CreateProjectAction label={tr('projects.create')} onPress={() => router.push('/create-project')} /></View>
+            </View>
+          ) : (
+            <View>
+              {projects.map((project) => (
+                <ProjectCard
+                  key={project.id}
+                  project={project}
+                  onPress={() => router.push({ pathname: '/project/[id]', params: { id: project.id } })}
+                />
+              ))}
+            </View>
           )}
         </ScrollView>
       ) : (

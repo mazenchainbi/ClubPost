@@ -38,6 +38,8 @@ function RootNavigator() {
         <Stack.Screen name="create-post" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="create-discussion" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
         <Stack.Screen name="create-event" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="create-project" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="project/[id]" options={{ animation: Platform.OS === 'android' ? 'slide_from_right' : 'default' }} />
         <Stack.Screen name="chat/[conversationId]" />
         <Stack.Screen name="club/[id]" />
         <Stack.Screen name="discussion/[id]" />
