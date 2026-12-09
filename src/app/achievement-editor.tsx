@@ -147,7 +147,7 @@ export default function AchievementEditorScreen() {
 
   return (
     <Screen padded>
-      <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 18 }}>
           <Button label={tr('common.back')} icon="arrow-left" variant="light" size="sm" onPress={() => router.back()} />
           <Text style={[t.heading, { flex: 1, textAlign: 'center', marginRight: 50 }]}>
@@ -155,7 +155,12 @@ export default function AchievementEditorScreen() {
           </Text>
         </View>
 
-        <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ paddingBottom: 36 }}>
+        <ScrollView
+          keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+          showsVerticalScrollIndicator={false}
+          contentContainerStyle={{ paddingBottom: 36 }}
+        >
           <View style={{ backgroundColor: colors.tint, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 15, marginBottom: 20, flexDirection: 'row', alignItems: 'center' }}>
             <Icon name="code" size={24} color={colors.primary} />
             <Text style={{ flex: 1, color: colors.text, fontSize: 13, lineHeight: 19, marginLeft: 11 }}>

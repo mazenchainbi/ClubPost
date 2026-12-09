@@ -26,6 +26,7 @@ type AppContextType = {
   role: Role | null;
   myClub: MyClub | null;
   followedIds: number[];
+  followVersion: number;
   chooseRole: (role: Role) => Promise<string | null>; // returns an error message or null
   toggleFollow: (clubId: number) => Promise<void>;
   refresh: () => Promise<void>;
@@ -47,14 +48,30 @@ export function AppProvider({ children }: { children: ReactNode }) {
   const [role, setRole] = useState<Role | null>(null);
   const [myClub, setMyClub] = useState<MyClub | null>(null);
   const [followedIds, setFollowedIds] = useState<number[]>([]);
+  const [followVersion, setFollowVersion] = useState(0);
+  const followRequestsRef = useRef<Set<string>>(new Set());
+  const refreshRequestRef = useRef(0);
+  const activeUserIdRef = useRef<string | null>(null);
+  const latestUserIdRef = useRef<string | null>(userId);
+  latestUserIdRef.current = userId;
 
   const refresh = useCallback(async () => {
+    const requestId = ++refreshRequestRef.current;
     const db = supabaseRef.current;
     if (!userId) {
+      activeUserIdRef.current = null;
       setRole(null);
       setMyClub(null);
       setFollowedIds([]);
       return;
+    }
+
+    // Never show the previous account's follow state after an account switch.
+    if (activeUserIdRef.current !== userId) {
+      activeUserIdRef.current = userId;
+      setRole(null);
+      setMyClub(null);
+      setFollowedIds([]);
     }
     try {
       const [p, c, f] = await Promise.all([
@@ -68,11 +85,27 @@ export function AppProvider({ children }: { children: ReactNode }) {
           .maybeSingle(),
         db.from('club_follows').select('club_id').eq('user_id', userId),
       ]);
+      if (requestId !== refreshRequestRef.current) return;
       setRole((p.data?.role as Role) ?? null);
       setMyClub((c.data as MyClub) ?? null);
-      setFollowedIds((f.data ?? []).map((r: { club_id: number }) => r.club_id));
+      if (f.error) {
+        // Keep the last known state on transient failures; showing zero would be misleading.
+        console.warn('Loading followed clubs failed', f.error.message);
+      } else {
+        setFollowedIds(
+          Array.from(
+            new Set(
+              (f.data ?? [])
+                .map((r: { club_id: number | string }) => Number(r.club_id))
+                .filter((id: number) => Number.isSafeInteger(id) && id > 0),
+            ),
+          ),
+        );
+      }
     } catch (e) {
-      console.warn('AppProvider refresh failed', e);
+      if (requestId === refreshRequestRef.current) {
+        console.warn('AppProvider refresh failed', e);
+      }
     }
   }, [userId]);
 
@@ -141,29 +174,55 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const toggleFollow = useCallback(
     async (clubId: number) => {
-      if (!userId) return;
-      const db = supabaseRef.current;
-      const isFollowing = followedIds.includes(clubId);
+      if (!userId || !Number.isSafeInteger(clubId) || clubId <= 0) return;
+      // Ignore repeated taps while this user/club pair is being persisted.
+      const requestKey = `${userId}:${clubId}`;
+      if (followRequestsRef.current.has(requestKey)) return;
+      followRequestsRef.current.add(requestKey);
 
-      // optimistic update
-      setFollowedIds((prev) => (isFollowing ? prev.filter((id) => id !== clubId) : [...prev, clubId]));
+      const wasFollowing = followedIds.includes(clubId);
+      const shouldFollow = !wasFollowing;
+      const applyLocalState = (following: boolean) => {
+        setFollowedIds((current) => {
+          const alreadyFollowing = current.includes(clubId);
+          if (following === alreadyFollowing) return current;
+          return following
+            ? [...current, clubId]
+            : current.filter((id) => id !== clubId);
+        });
+      };
 
-      const { error } = isFollowing
-        ? await db.from('club_follows').delete().eq('user_id', userId).eq('club_id', clubId)
-        : await db.from('club_follows').insert({ user_id: userId, club_id: clubId });
+      // Optimistic state keeps every Follow button responsive.
+      applyLocalState(shouldFollow);
 
-      if (error) {
-        console.warn('toggleFollow failed', error.message);
-        // rollback
-        setFollowedIds((prev) => (isFollowing ? [...prev, clubId] : prev.filter((id) => id !== clubId)));
+      try {
+        const { data, error } = await supabaseRef.current.rpc('set_my_club_follow', {
+          p_club_id: clubId,
+          p_following: shouldFollow,
+        });
+        if (error) throw error;
+        if (latestUserIdRef.current !== userId) return;
+
+        // The database is the source of truth; don't assume the optimistic state won.
+        applyLocalState(data === true);
+        setFollowVersion((version) => version + 1);
+      } catch (error: unknown) {
+        if (latestUserIdRef.current !== userId) return;
+        applyLocalState(wasFollowing);
+        console.warn(
+          'toggleFollow failed',
+          error instanceof Error ? error.message : String(error),
+        );
+      } finally {
+        followRequestsRef.current.delete(requestKey);
       }
     },
     [userId, followedIds]
   );
 
   const value = useMemo(
-    () => ({ loading, role, myClub, followedIds, chooseRole, toggleFollow, refresh }),
-    [loading, role, myClub, followedIds, chooseRole, toggleFollow, refresh]
+    () => ({ loading, role, myClub, followedIds, followVersion, chooseRole, toggleFollow, refresh }),
+    [loading, role, myClub, followedIds, followVersion, chooseRole, toggleFollow, refresh]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;

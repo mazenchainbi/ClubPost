@@ -1,8 +1,8 @@
 import { useEffect, useState } from 'react';
 import { Keyboard, Platform } from 'react-native';
 
-// Live keyboard height. Needed because on edge-to-edge Android the window does not resize
-// and KeyboardAvoidingView does nothing, so fixed bars (like a chat composer) must lift themselves.
+// Tracks keyboard visibility/height for message-list scroll behavior and small safe-area adjustments.
+// KeyboardAvoidingView is responsible for moving the screen layout above the keyboard.
 export function useKeyboard() {
   const [height, setHeight] = useState(0);
 

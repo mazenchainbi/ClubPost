@@ -7,7 +7,6 @@ import { useAuth } from '@clerk/expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
-import { useKeyboard } from '../../lib/use-keyboard';
 import { radii } from '../../lib/theme';
 import Avatar from '../../components/Avatar';
 import UniversityPicker, { type University } from '../../components/UniversityPicker';
@@ -28,7 +27,6 @@ export default function CreateClubScreen() {
   const supabase = useSupabase();
   const { getToken } = useAuth();
   const { refresh, chooseRole, myClub } = useApp();
-  const keyboard = useKeyboard();
 
   const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
@@ -132,17 +130,15 @@ export default function CreateClubScreen() {
   };
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior="padding">
       <ScrollView
         ref={scrollRef}
         style={{ flex: 1 }}
         showsVerticalScrollIndicator={false}
-        // On Android the KeyboardAvoidingView does nothing, so we add the
-        // keyboard height as extra scrollable space ourselves.
         contentContainerStyle={{
           paddingHorizontal: 20,
           paddingTop: insets.top + 28,
-          paddingBottom: insets.bottom + 40 + (Platform.OS === 'android' ? keyboard.height : 0),
+          paddingBottom: insets.bottom + 40,
         }}
         keyboardShouldPersistTaps="handled"
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}

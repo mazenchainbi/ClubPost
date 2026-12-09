@@ -280,7 +280,7 @@ export default function ProjectDetailScreen() {
   const pendingApplications = applications.filter((application) => application.status === 'pending');
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior="padding">
       <View style={{ paddingTop: insets.top + 8, paddingHorizontal: 18, paddingBottom: 12, flexDirection: 'row', alignItems: 'center', backgroundColor: colors.surface, borderBottomWidth: 1, borderBottomColor: colors.border }}>
         <Pressable onPress={close} hitSlop={10} accessibilityRole="button" accessibilityLabel={tr('common.back')} style={{ width: 40, height: 40, borderRadius: 13, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
           <Icon name="arrow-left" size={21} color={colors.primary} />
@@ -291,7 +291,12 @@ export default function ProjectDetailScreen() {
         </View>
       </View>
 
-      <ScrollView keyboardShouldPersistTaps="handled" showsVerticalScrollIndicator={false} contentContainerStyle={{ padding: 18, paddingBottom: Math.max(insets.bottom, 18) + 30 }}>
+      <ScrollView
+        keyboardShouldPersistTaps="handled"
+        keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{ padding: 18, paddingBottom: Math.max(insets.bottom, 18) + 30 }}
+      >
         <View style={{ backgroundColor: colors.surface, borderRadius: 20, borderWidth: 1, borderColor: colors.border, padding: 17, ...shadows.card }}>
           <View style={{ flexDirection: 'row', alignItems: 'center' }}>
             <Avatar url={project.owner_avatar_url} name={project.owner_name} size={42} kind="user" />

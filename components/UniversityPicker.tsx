@@ -103,6 +103,7 @@ export default function UniversityPicker({
           style={{ flex: 1 }}
           keyExtractor={(item) => item.id.toString()}
           keyboardShouldPersistTaps="handled"
+          automaticallyAdjustKeyboardInsets
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 16, paddingTop: 4, paddingBottom: 12 }}
           ItemSeparatorComponent={() => <View style={{ height: 8 }} />}

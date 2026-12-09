@@ -8,7 +8,6 @@ import { useUser } from '@clerk/expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
-import { useKeyboard } from '../../lib/use-keyboard';
 import { radii } from '../../lib/theme';
 import Avatar from '../../components/Avatar';
 import Banner from '../../components/ui/Banner';
@@ -41,7 +40,6 @@ export default function CreatePostScreen() {
   const supabase = useSupabase();
   const { user } = useUser();
   const { myClub } = useApp();
-  const keyboard = useKeyboard();
 
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [existingImageUrl, setExistingImageUrl] = useState<string | null>(null);
@@ -212,7 +210,7 @@ export default function CreatePostScreen() {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.bg, paddingTop: topPad }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: 20, marginBottom: 18 }}>
         <Text
@@ -251,7 +249,7 @@ export default function CreatePostScreen() {
           keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           contentContainerStyle={{
             paddingHorizontal: 20,
-            paddingBottom: insets.bottom + 40 + (Platform.OS === 'android' ? keyboard.height : 0),
+            paddingBottom: insets.bottom + 40,
           }}
         >
           <FadeIn style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 16 }}>

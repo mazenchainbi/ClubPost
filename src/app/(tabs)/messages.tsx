@@ -1,7 +1,7 @@
 import { useTheme } from '../../../lib/theme-context';
 import { useLanguage } from '../../../lib/language-context';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
@@ -92,6 +92,7 @@ export default function MessagesScreen() {
   const [myUsername, setMyUsername] = useState<string | null>(null);
   const [usernameDraft, setUsernameDraft] = useState('');
   const [usernameLoading, setUsernameLoading] = useState(false);
+  const [usernamePanelExpanded, setUsernamePanelExpanded] = useState(true);
   const [usernameSaving, setUsernameSaving] = useState(false);
   const [usernameError, setUsernameError] = useState<string | null>(null);
   const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
@@ -189,6 +190,8 @@ export default function MessagesScreen() {
         const username = typeof data?.username === 'string' ? data.username : null;
         setMyUsername(username);
         setUsernameDraft(username ?? '');
+        // Existing usernames start compact; students without one keep the expanded setup form.
+        if (username) setUsernamePanelExpanded(false);
       })
       .finally(() => {
         if (active) setUsernameLoading(false);
@@ -224,6 +227,7 @@ export default function MessagesScreen() {
       setMyUsername(savedUsername);
       setUsernameDraft(savedUsername);
       setUsernameSuccess(tr('messages.usernameSaved'));
+      setUsernamePanelExpanded(false);
     } catch (error: unknown) {
       setUsernameError(error instanceof Error ? error.message : tr('messages.usernameSaveFailed'));
     } finally {
@@ -423,6 +427,7 @@ export default function MessagesScreen() {
     : [{ key: 'chats' as const, label: tr('messages.chatsTab') }];
 
   return (
+    <KeyboardAvoidingView style={{ flex: 1 }} behavior="padding">
     <Screen padded={false}>
       <View style={{ paddingHorizontal: 20 }}>
         <ScreenHeader
@@ -592,46 +597,65 @@ export default function MessagesScreen() {
             <EmptyState icon="users" title={tr('messages.studentsOnlyTitle')} message={tr('messages.studentsOnlyHint')} />
           ) : (
             <>
-              <Card padding={16} style={{ marginBottom: 16 }}>
-                <Text style={{ color: colors.navy, fontSize: 16, fontWeight: '700', marginBottom: 4 }}>
-                  {tr('messages.usernameTitle')}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19, marginBottom: 12 }}>
-                  {myUsername
-                    ? tr('messages.usernameCurrent', { username: myUsername })
-                    : tr('messages.usernameHint')}
-                </Text>
-                {usernameLoading ? (
-                  <ActivityIndicator color={colors.primary} style={{ marginVertical: 12 }} />
-                ) : (
-                  <>
-                    <TextField
-                      label={tr('messages.usernameLabel')}
-                      value={usernameDraft}
-                      onChangeText={(value) => {
-                        setUsernameDraft(value.replace(/^@/, '').toLowerCase());
-                        setUsernameError(null);
-                        setUsernameSuccess(null);
-                      }}
-                      placeholder={tr('messages.usernamePlaceholder')}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      maxLength={24}
-                      hint={tr('messages.usernameRules')}
-                    />
-                    {usernameError ? <Banner>{usernameError}</Banner> : null}
-                    {usernameSuccess ? (
-                      <Text style={{ color: colors.success, fontSize: 13, marginBottom: 10 }}>{usernameSuccess}</Text>
-                    ) : null}
-                    <Button
-                      label={tr('messages.saveUsername')}
-                      onPress={() => void saveUsername()}
-                      loading={usernameSaving}
-                      disabled={usernameSaving || !usernameDraft.trim()}
-                      fullWidth
-                    />
-                  </>
-                )}
+              <Card padding={14} style={{ marginBottom: 14 }}>
+                <Pressable
+                  onPress={() => setUsernamePanelExpanded((expanded) => !expanded)}
+                  accessibilityRole="button"
+                  accessibilityState={{ expanded: usernamePanelExpanded }}
+                  accessibilityLabel={tr('messages.usernameTitle')}
+                  hitSlop={6}
+                  style={{ flexDirection: 'row', alignItems: 'center', minHeight: 42 }}
+                >
+                  <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
+                    <Text style={{ color: colors.navy, fontSize: 15, fontWeight: '700' }}>
+                      {tr('messages.usernameTitle')}
+                    </Text>
+                    <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3 }} numberOfLines={2}>
+                      {myUsername
+                        ? tr('messages.usernameCurrent', { username: myUsername })
+                        : tr('messages.usernameHint')}
+                    </Text>
+                  </View>
+                  <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' }}>
+                    <Icon name={usernamePanelExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
+                  </View>
+                </Pressable>
+
+                {usernamePanelExpanded ? (
+                  <View style={{ marginTop: 14 }}>
+                    {usernameLoading ? (
+                      <ActivityIndicator color={colors.primary} style={{ marginVertical: 12 }} />
+                    ) : (
+                      <>
+                        <TextField
+                          label={tr('messages.usernameLabel')}
+                          value={usernameDraft}
+                          onChangeText={(value) => {
+                            setUsernameDraft(value.replace(/^@/, '').toLowerCase());
+                            setUsernameError(null);
+                            setUsernameSuccess(null);
+                          }}
+                          placeholder={tr('messages.usernamePlaceholder')}
+                          autoCapitalize="none"
+                          autoCorrect={false}
+                          maxLength={24}
+                          hint={tr('messages.usernameRules')}
+                        />
+                        {usernameError ? <Banner>{usernameError}</Banner> : null}
+                        {usernameSuccess ? (
+                          <Text style={{ color: colors.success, fontSize: 13, marginBottom: 10 }}>{usernameSuccess}</Text>
+                        ) : null}
+                        <Button
+                          label={tr('messages.saveUsername')}
+                          onPress={() => void saveUsername()}
+                          loading={usernameSaving}
+                          disabled={usernameSaving || !usernameDraft.trim()}
+                          fullWidth
+                        />
+                      </>
+                    )}
+                  </View>
+                ) : null}
               </Card>
               <SearchInput
                 value={searchQuery}
@@ -643,6 +667,7 @@ export default function MessagesScreen() {
                 data={students}
                 keyExtractor={(item) => item.id}
                 keyboardShouldPersistTaps="handled"
+                keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
                 showsVerticalScrollIndicator={false}
                 contentContainerStyle={{ paddingTop: 16, paddingBottom: 100, flexGrow: 1 }}
                 ItemSeparatorComponent={ConversationSeparator}
@@ -685,5 +710,6 @@ export default function MessagesScreen() {
       )}
 
     </Screen>
+    </KeyboardAvoidingView>
   );
 }

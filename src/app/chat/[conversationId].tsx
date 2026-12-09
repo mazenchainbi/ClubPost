@@ -396,18 +396,12 @@ export default function ChatScreen() {
       (directConversation?.status === 'pending' && directConversation.created_by === userId && messages.length === 0));
   const canSend = !!text.trim() && !sending && canCompose;
 
-  // Android (edge-to-edge) does not resize for the keyboard, so lift the composer ourselves.
-  // iOS is handled by KeyboardAvoidingView.
-  const composerBottom = keyboard.open
-    ? Platform.OS === 'android'
-      ? keyboard.height + 10
-      : 10
-    : Math.max(insets.bottom, 10);
+  const composerBottom = keyboard.open ? 8 : Math.max(insets.bottom, 10);
 
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       {/* Header */}
       <View
@@ -538,6 +532,7 @@ export default function ChatScreen() {
           data={items}
           keyExtractor={(item) => item.key}
           keyboardShouldPersistTaps="handled"
+          keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
           showsVerticalScrollIndicator={false}
           initialNumToRender={16}
           maxToRenderPerBatch={12}
@@ -644,6 +639,7 @@ export default function ChatScreen() {
           maxLength={2000}
           style={{
             flex: 1,
+            minWidth: 0,
             backgroundColor: colors.bg,
             borderWidth: 1,
             borderColor: colors.border,

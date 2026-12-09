@@ -239,20 +239,14 @@ export default function DiscussionDetailScreen() {
   };
 
   const topPad = Platform.OS === 'android' ? insets.top + 8 : insets.top + 4;
-  // Mirrors the Messages composer: iOS uses KeyboardAvoidingView, while Android
-  // edge-to-edge keyboards need an explicit bottom offset from useKeyboard().
-  const composerBottom = keyboard.open
-    ? Platform.OS === 'android'
-      ? keyboard.height + 10
-      : 10
-    : Math.max(insets.bottom, 10);
+  const composerBottom = keyboard.open ? 8 : Math.max(insets.bottom, 10);
   const canSendComment = Boolean(commentText.trim()) && !sending;
 
   return (
     <>
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.bg, paddingTop: topPad }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      behavior="padding"
     >
       <View style={{ flexDirection: 'row', alignItems: 'center', paddingHorizontal: 20, marginBottom: 12, minHeight: 42 }}>
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={{ padding: 6, marginRight: 10 }}>
@@ -292,6 +286,7 @@ export default function DiscussionDetailScreen() {
           <ScrollView
             ref={commentsScrollRef}
             keyboardShouldPersistTaps="handled"
+            keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 22 }}
           >
@@ -396,6 +391,7 @@ export default function DiscussionDetailScreen() {
                 blurOnSubmit={false}
                 style={{
                   flex: 1,
+                  minWidth: 0,
                   minHeight: 50,
                   maxHeight: 120,
                   backgroundColor: colors.bg,

@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   FlatList,
@@ -15,6 +15,7 @@ import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
 import { useTheme } from '../../../lib/theme-context';
 import { useLanguage } from '../../../lib/language-context';
+import { useKeyboard } from '../../../lib/use-keyboard';
 import Icon from '../../../components/ui/Icon';
 
 type GroupRoom = {
@@ -46,6 +47,7 @@ export default function ActivityGroupChatScreen() {
   const { t: tr, language } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboard();
   const supabase = useSupabase();
   const { user } = useUser();
   const { groupId } = useLocalSearchParams<{ groupId: string }>();
@@ -59,6 +61,13 @@ export default function ActivityGroupChatScreen() {
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const messagesListRef = useRef<FlatList<GroupMessage>>(null);
   const stickToBottomRef = useRef(true);
+  const composerBottom = keyboard.open ? 8 : Math.max(insets.bottom, 10);
+
+  useEffect(() => {
+    if (!keyboard.open) return;
+    const timeout = setTimeout(() => messagesListRef.current?.scrollToEnd({ animated: true }), 60);
+    return () => clearTimeout(timeout);
+  }, [keyboard.open]);
 
   const loadChat = useCallback(async () => {
     if (!groupId) throw new Error(tr('groupChat.notFound'));
@@ -189,8 +198,7 @@ export default function ActivityGroupChatScreen() {
   return (
     <KeyboardAvoidingView
       style={{ flex: 1, backgroundColor: colors.bg }}
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      keyboardVerticalOffset={Platform.OS === 'ios' ? insets.top : 0}
+      behavior="padding"
     >
       <View
         style={{
@@ -304,7 +312,7 @@ export default function ActivityGroupChatScreen() {
             <Text style={{ color: colors.danger, fontSize: 12, paddingHorizontal: 16, paddingBottom: 7 }}>{errorMessage}</Text>
           ) : null}
 
-          <View style={{ paddingHorizontal: 14, paddingTop: 9, paddingBottom: Math.max(insets.bottom, 10), backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, flexDirection: 'row', alignItems: 'flex-end', gap: 9 }}>
+          <View style={{ paddingHorizontal: 14, paddingTop: 9, paddingBottom: composerBottom, backgroundColor: colors.surface, borderTopWidth: 1, borderTopColor: colors.border, flexDirection: 'row', alignItems: 'flex-end', gap: 9 }}>
             <TextInput
               value={draft}
               onChangeText={setDraft}
@@ -314,7 +322,7 @@ export default function ActivityGroupChatScreen() {
               maxLength={2000}
               editable={!sending && !!room}
               textAlignVertical="center"
-              style={{ flex: 1, minHeight: 43, maxHeight: 112, borderRadius: 16, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 10, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, color: colors.text, fontSize: 14 }}
+              style={{ flex: 1, minWidth: 0, maxWidth: '100%', minHeight: 43, maxHeight: 112, borderRadius: 16, paddingHorizontal: 14, paddingTop: 11, paddingBottom: 10, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, color: colors.text, fontSize: 14 }}
               onSubmitEditing={() => void sendMessage()}
               blurOnSubmit={false}
             />
