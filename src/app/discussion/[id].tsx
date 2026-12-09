@@ -1,4 +1,5 @@
 import { useTheme } from '../../../lib/theme-context';
+import { useLanguage } from '../../../lib/language-context';
 import { useCallback, useState } from 'react';
 import {
   ActivityIndicator,
@@ -36,6 +37,8 @@ type Comment = {
 
 export default function DiscussionDetailScreen() {
   const { colors } = useTheme();
+  const { t: tr, language } = useLanguage();
+  const topicKey = discussion?.topic === 'Studies' ? 'discussion.topicStudies' : discussion?.topic === 'Technology' ? 'discussion.topicTechnology' : discussion?.topic === 'Campus' ? 'discussion.topicCampus' : discussion?.topic === 'Events' ? 'discussion.topicEvents' : 'discussion.topicGeneral';
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const supabase = useSupabase();
@@ -56,7 +59,7 @@ export default function DiscussionDetailScreen() {
 
   const load = useCallback(async () => {
     if (!Number.isFinite(discussionId) || discussionId <= 0) {
-      setError('This discussion could not be found.');
+      setError(tr('discussion.loadFailed'));
       setLoading(false);
       return;
     }
@@ -80,7 +83,7 @@ export default function DiscussionDetailScreen() {
         discussionResult.error?.message ??
           commentsResult.error?.message ??
           votesResult.error?.message ??
-          'Could not load this discussion.'
+          tr('discussion.loadFailed')
       );
       setLoading(false);
       return;
@@ -89,7 +92,7 @@ export default function DiscussionDetailScreen() {
     if (!discussionResult.data) {
       setDiscussion(null);
       setComments([]);
-      setError('This discussion no longer exists.');
+      setError(tr('discussion.loadFailed'));
       setLoading(false);
       return;
     }
@@ -108,7 +111,7 @@ export default function DiscussionDetailScreen() {
     setComments((commentsResult.data ?? []) as Comment[]);
     setError(null);
     setLoading(false);
-  }, [discussionId, supabase, user?.id]);
+  }, [discussionId, supabase, user?.id, tr]);
 
   useFocusEffect(
     useCallback(() => {
@@ -149,7 +152,7 @@ export default function DiscussionDetailScreen() {
       setDiscussion((prev) => (prev ? { ...prev, comment_count: prev.comment_count + 1 } : prev));
       setCommentText('');
     } catch (err: unknown) {
-      setError(err instanceof Error ? err.message : 'Could not add your comment.');
+      setError(err instanceof Error ? err.message : tr('discussion.commentFailed'));
     } finally {
       setSending(false);
     }
@@ -184,7 +187,7 @@ export default function DiscussionDetailScreen() {
       setDiscussion((prev) =>
         prev ? { ...prev, user_vote: previousVote, vote_score: prev.vote_score - nextVote + previousVote } : prev
       );
-      setError(err instanceof Error ? err.message : 'Could not update your vote.');
+      setError(err instanceof Error ? err.message : tr('discussion.voteFailed'));
     } finally {
       setVoting(false);
     }
@@ -218,7 +221,7 @@ export default function DiscussionDetailScreen() {
     setDeleting(false);
     if (deleteError || !data) {
       setOptionsMode(null);
-      setError(deleteError?.message ?? 'This discussion could not be deleted. Check the ownership policy in Supabase.');
+      setError(deleteError?.message ?? tr('discussion.updateOwnershipFailed'));
       return;
     }
 
@@ -238,13 +241,13 @@ export default function DiscussionDetailScreen() {
         <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" style={{ padding: 6, marginRight: 10 }}>
           <Icon name="arrow-left" size={22} color={colors.navy} />
         </Pressable>
-        <Text style={{ color: colors.navy, fontSize: 17, fontWeight: '800', flex: 1 }}>Discussion</Text>
+        <Text style={{ color: colors.navy, fontSize: 17, fontWeight: '800', flex: 1 }}>{tr('discussion.detailTitle')}</Text>
         {isOwner ? (
           <Pressable
             onPress={showDiscussionActions}
             hitSlop={10}
             accessibilityRole="button"
-            accessibilityLabel="Discussion options"
+            accessibilityLabel={tr('discussion.optionsAccessibility')}
             android_ripple={{ color: colors.tintStrong, borderless: true }}
             style={{
               width: 36,
@@ -283,28 +286,28 @@ export default function DiscussionDetailScreen() {
                       onPress={() => router.push({ pathname: '/member/[id]', params: { id: discussion.author_id, name: discussion.author_name || 'Student', avatarUrl: discussion.author_avatar_url || '' } })}
                       disabled={!discussion.author_id}
                       accessibilityRole="button"
-                      accessibilityLabel={`View ${discussion.author_name || 'member'} profile`}
+                      accessibilityLabel={tr('common.viewMemberProfile', { name: discussion.author_name || tr('common.member') })}
                       style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }}
                     >
                       <Avatar url={discussion.author_avatar_url} name={discussion.author_name || 'Student'} size={40} kind="user" />
                       <View style={{ flex: 1, marginLeft: 10 }}>
                         <Text style={{ color: colors.navy, fontSize: 14, fontWeight: '700' }}>{discussion.author_name || 'Student'}</Text>
-                        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{timeAgo(discussion.created_at, true)}</Text>
+                        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{timeAgo(discussion.created_at, true, language)}</Text>
                       </View>
                     </Pressable>
                     <View style={{ backgroundColor: colors.tint, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 }}>
-                      <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>{discussion.topic}</Text>
+                      <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>{tr(topicKey)}</Text>
                     </View>
                   </View>
                   <Text style={{ color: colors.navy, fontSize: 21, lineHeight: 28, fontWeight: '800', marginBottom: 10 }}>{discussion.title}</Text>
                   <Text style={{ color: colors.text, fontSize: 15, lineHeight: 23 }}>{discussion.content}</Text>
 
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginTop: 17, paddingTop: 13, borderTopWidth: 1, borderTopColor: colors.border }}>
-                    <Pressable onPress={() => toggleVote(1)} disabled={voting} hitSlop={8} style={{ padding: 4 }} accessibilityRole="button" accessibilityLabel="Upvote">
+                    <Pressable onPress={() => toggleVote(1)} disabled={voting} hitSlop={8} style={{ padding: 4 }} accessibilityRole="button" accessibilityLabel={tr('common.upvote')}>
                       <Icon name="arrow-up" size={21} color={discussion.user_vote === 1 ? colors.primary : colors.muted} strokeWidth={discussion.user_vote === 1 ? 2.8 : 2} />
                     </Pressable>
                     <Text style={{ color: colors.navy, fontSize: 14, fontWeight: '800', marginHorizontal: 5 }}>{discussion.vote_score}</Text>
-                    <Pressable onPress={() => toggleVote(-1)} disabled={voting} hitSlop={8} style={{ padding: 4, marginRight: 14 }} accessibilityRole="button" accessibilityLabel="Downvote">
+                    <Pressable onPress={() => toggleVote(-1)} disabled={voting} hitSlop={8} style={{ padding: 4, marginRight: 14 }} accessibilityRole="button" accessibilityLabel={tr('common.downvote')}>
                       <Icon name="arrow-down" size={21} color={discussion.user_vote === -1 ? colors.like : colors.muted} strokeWidth={discussion.user_vote === -1 ? 2.8 : 2} />
                     </Pressable>
                     <Icon name="message" size={18} color={colors.muted} />
@@ -314,11 +317,11 @@ export default function DiscussionDetailScreen() {
                   </View>
                 </Card>
 
-                <Text style={{ color: colors.navy, fontSize: 17, fontWeight: '800', marginBottom: 13 }}>Comments</Text>
+                <Text style={{ color: colors.navy, fontSize: 17, fontWeight: '800', marginBottom: 13 }}>{tr('discussion.commentsTitle')}</Text>
                 {comments.length === 0 ? (
                   <View style={{ alignItems: 'center', paddingVertical: 24 }}>
                     <Icon name="message" size={26} color={colors.mutedLight} />
-                    <Text style={{ color: colors.muted, fontSize: 14, marginTop: 9 }}>Be the first to join the conversation.</Text>
+                    <Text style={{ color: colors.muted, fontSize: 14, marginTop: 9 }}>{tr('discussion.firstComment')}</Text>
                   </View>
                 ) : (
                   comments.map((comment) => (
@@ -327,7 +330,7 @@ export default function DiscussionDetailScreen() {
                         onPress={() => router.push({ pathname: '/member/[id]', params: { id: comment.author_id, name: comment.author_name || 'Student', avatarUrl: comment.author_avatar_url || '' } })}
                         disabled={!comment.author_id}
                         accessibilityRole="button"
-                        accessibilityLabel={`View ${comment.author_name || 'member'} profile`}
+                        accessibilityLabel={tr('common.viewMemberProfile', { name: comment.author_name || tr('common.member') })}
                       >
                         <Avatar url={comment.author_avatar_url} name={comment.author_name || 'Student'} size={34} kind="user" />
                       </Pressable>
@@ -339,7 +342,7 @@ export default function DiscussionDetailScreen() {
                           style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}
                         >
                           <Text style={{ color: colors.navy, fontSize: 13, fontWeight: '700' }}>{comment.author_name || 'Student'}</Text>
-                          <Text style={{ color: colors.muted, fontSize: 11, marginLeft: 8 }}>{timeAgo(comment.created_at, true)}</Text>
+                          <Text style={{ color: colors.muted, fontSize: 11, marginLeft: 8 }}>{timeAgo(comment.created_at, true, language)}</Text>
                         </Pressable>
                         <Text style={{ color: colors.text, fontSize: 14, lineHeight: 21, marginTop: 4 }}>{comment.content}</Text>
                       </View>
@@ -355,7 +358,7 @@ export default function DiscussionDetailScreen() {
               <TextInput
                 value={commentText}
                 onChangeText={setCommentText}
-                placeholder="Add a comment..."
+                placeholder={tr('discussion.commentPlaceholder')}
                 placeholderTextColor={colors.mutedLight}
                 multiline
                 maxLength={2000}
@@ -363,7 +366,7 @@ export default function DiscussionDetailScreen() {
                 style={{ flex: 1, maxHeight: 112, minHeight: 44, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, paddingHorizontal: 14, paddingVertical: 11, color: colors.navy, fontSize: 14, lineHeight: 20, marginRight: 10 }}
               />
               <Button
-                label="Send"
+                label={tr('discussion.send')}
                 icon="send"
                 size="sm"
                 loading={sending}
@@ -387,7 +390,7 @@ export default function DiscussionDetailScreen() {
       <View style={{ flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(13, 27, 54, 0.46)' }}>
         <Pressable
           accessibilityRole="button"
-          accessibilityLabel="Close discussion options"
+          accessibilityLabel={tr('common.closeDiscussionOptions')}
           onPress={() => setOptionsMode(null)}
           style={{ position: 'absolute', top: 0, right: 0, bottom: 0, left: 0 }}
         />
@@ -419,14 +422,14 @@ export default function DiscussionDetailScreen() {
                   <Icon name="more-horizontal" size={23} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1 }}>
-                  <Text style={{ color: colors.navy, fontSize: 19, fontWeight: '800', letterSpacing: -0.2 }}>Discussion options</Text>
-                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: 3 }}>Manage the discussion you created</Text>
+                  <Text style={{ color: colors.navy, fontSize: 19, fontWeight: '800', letterSpacing: -0.2 }}>{tr('discussion.optionsTitle')}</Text>
+                  <Text style={{ color: colors.muted, fontSize: 12, marginTop: 3 }}>{tr('discussion.manageHint')}</Text>
                 </View>
                 <Pressable
                   onPress={() => setOptionsMode(null)}
                   hitSlop={10}
                   accessibilityRole="button"
-                  accessibilityLabel="Close"
+                  accessibilityLabel={tr('common.close')}
                   style={{ width: 34, height: 34, borderRadius: 17, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' }}
                 >
                   <Icon name="x" size={17} color={colors.muted} />
@@ -436,7 +439,7 @@ export default function DiscussionDetailScreen() {
               <Pressable
                 onPress={editDiscussion}
                 accessibilityRole="button"
-                accessibilityLabel="Edit discussion"
+                accessibilityLabel={tr('discussion.editAction')}
                 android_ripple={{ color: colors.tintStrong }}
                 style={{
                   width: '100%',
@@ -458,8 +461,8 @@ export default function DiscussionDetailScreen() {
                   <Icon name="edit" size={20} color={colors.primary} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ color: colors.navy, fontSize: 15, fontWeight: '800' }}>Edit discussion</Text>
-                  <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3 }}>Change the title, topic or description</Text>
+                  <Text style={{ color: colors.navy, fontSize: 15, fontWeight: '800' }}>{tr('discussion.editAction')}</Text>
+                  <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{tr('discussion.editHint')}</Text>
                 </View>
                 <Icon name="chevron-right" size={20} color={colors.mutedLight} />
               </Pressable>
@@ -467,7 +470,7 @@ export default function DiscussionDetailScreen() {
               <Pressable
                 onPress={() => setOptionsMode('delete')}
                 accessibilityRole="button"
-                accessibilityLabel="Delete discussion"
+                accessibilityLabel={tr('discussion.deleteAction')}
                 android_ripple={{ color: colors.dangerBg }}
                 style={{
                   width: '100%',
@@ -488,8 +491,8 @@ export default function DiscussionDetailScreen() {
                   <Icon name="trash" size={20} color={colors.danger} />
                 </View>
                 <View style={{ flex: 1, minWidth: 0 }}>
-                  <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '800' }}>Delete discussion</Text>
-                  <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3 }}>Remove this discussion permanently</Text>
+                  <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '800' }}>{tr('discussion.deleteAction')}</Text>
+                  <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3 }}>{tr('discussion.deleteHint')}</Text>
                 </View>
                 <Icon name="chevron-right" size={20} color={colors.danger} />
               </Pressable>
@@ -512,7 +515,7 @@ export default function DiscussionDetailScreen() {
                   overflow: 'hidden',
                 }}
               >
-                <Text style={{ color: colors.navy, fontSize: 14, fontWeight: '800' }}>Cancel</Text>
+                <Text style={{ color: colors.navy, fontSize: 14, fontWeight: '800' }}>{tr('common.cancel')}</Text>
               </Pressable>
             </>
           ) : (
@@ -521,9 +524,9 @@ export default function DiscussionDetailScreen() {
                 <View style={{ width: 58, height: 58, borderRadius: 20, backgroundColor: colors.dangerBg, alignItems: 'center', justifyContent: 'center', marginBottom: 14 }}>
                   <Icon name="trash" size={25} color={colors.danger} />
                 </View>
-                <Text style={{ color: colors.navy, fontSize: 19, fontWeight: '800', textAlign: 'center' }}>Delete this discussion?</Text>
+                <Text style={{ color: colors.navy, fontSize: 19, fontWeight: '800', textAlign: 'center' }}>{tr('discussion.deleteConfirmTitle')}</Text>
                 <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19, textAlign: 'center', marginTop: 8, maxWidth: 290 }}>
-                  This will permanently remove the discussion, including its comments and votes. This action cannot be undone.
+                  {tr('discussion.deleteConfirmBody')}
                 </Text>
               </View>
 
@@ -544,7 +547,7 @@ export default function DiscussionDetailScreen() {
                 android_ripple={{ color: colors.tintStrong }}
                 style={{ height: 48, width: '100%', alignSelf: 'stretch', borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, marginTop: 10, overflow: 'hidden' }}
               >
-                <Text style={{ color: colors.navy, fontSize: 14, fontWeight: '700' }}>Go back</Text>
+                <Text style={{ color: colors.navy, fontSize: 14, fontWeight: '700' }}>{tr('discussion.back')}</Text>
               </Pressable>
             </>
           )}

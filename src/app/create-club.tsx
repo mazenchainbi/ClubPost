@@ -1,4 +1,5 @@
 import { useTheme } from '../../lib/theme-context';
+import { useLanguage } from '../../lib/language-context';
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -21,6 +22,7 @@ type Result = { status: 'approved' | 'pending' | 'rejected' | 'duplicate' | 'inv
 
 export default function CreateClubScreen() {
   const { colors, shadows, type: t } = useTheme();
+  const { t: tr } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const supabase = useSupabase();
@@ -60,9 +62,9 @@ export default function CreateClubScreen() {
 
   // Tell the user exactly why the button is disabled
   const missing = [
-    name.trim().length < 3 && 'a club name (3+ characters)',
-    !selectedUni && 'a university',
-    description.trim().length < 10 && 'a description (10+ characters)',
+    name.trim().length < 3 && tr('createClub.missingClubName'),
+    !selectedUni && tr('createClub.missingUniversity'),
+    description.trim().length < 10 && tr('createClub.missingDescription'),
   ].filter(Boolean) as string[];
 
   // Social fields sit at the bottom: keep them above the keyboard
@@ -95,7 +97,7 @@ export default function CreateClubScreen() {
 
     if (fnError || !data || data.error) {
       // read the real error message sent by the function
-      let detail: string = data?.error ?? fnError?.message ?? 'Unknown error';
+      let detail: string = data?.error ?? fnError?.message ?? tr('createClub.unknownError');
       try {
         const raw = await (fnError as any)?.context?.text?.();
         if (raw) {
@@ -109,7 +111,7 @@ export default function CreateClubScreen() {
         }
       } catch {}
       console.warn('verify-club error:', detail);
-      setError(`Verification failed: ${detail}`);
+      setError(tr('createClub.verificationFailed', { details: detail }));
       return;
     }
     if (data.debug) console.warn('verify-club AI debug:', data.debug);
@@ -146,35 +148,35 @@ export default function CreateClubScreen() {
         keyboardDismissMode={Platform.OS === 'ios' ? 'interactive' : 'on-drag'}
       >
         <FadeIn>
-          <Text style={t.title}>Register your club</Text>
+          <Text style={t.title}>{tr('createClub.title')}</Text>
           <Text style={[t.subtitle, { fontSize: 15, marginTop: 4, marginBottom: 24, lineHeight: 21 }]}>
-            We check that your club is real and not already registered.
+            {tr('createClub.subtitle')}
           </Text>
         </FadeIn>
 
         {myClub?.status === 'rejected' && (
-          <Banner>{`Your previous request was rejected. ${myClub.ai_reasoning ?? ''} You can submit a corrected one.`}</Banner>
+          <Banner>{tr('createClub.previousRejected', { reason: myClub.ai_reasoning ?? '' })}</Banner>
         )}
 
         <FadeIn delay={60}>
           <TextField
-            label="Club name"
+            label={tr('createClub.nameLabel')}
             value={name}
             onChangeText={setName}
-            placeholder="e.g. Robotics Club"
+            placeholder={tr('createClub.namePlaceholder')}
             maxLength={80}
             returnKeyType="next"
           />
 
           <View style={{ marginBottom: 18 }}>
-            <Text style={{ fontSize: 14, fontWeight: '600', color: colors.navy, marginBottom: 8 }}>University</Text>
+            <Text style={{ fontSize: 14, fontWeight: '600', color: colors.navy, marginBottom: 8 }}>{tr('createClub.universityLabel')}</Text>
             <PressableScale
               onPress={() => {
                 Keyboard.dismiss();
                 setPickerOpen(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel="Select a university"
+              accessibilityLabel={tr('common.selectUniversity')}
               scaleTo={0.985}
               style={[
                 { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg - 4 },
@@ -203,17 +205,17 @@ export default function CreateClubScreen() {
                 style={{ flex: 1, fontSize: 16, fontWeight: selectedUni ? '600' : '400', color: selectedUni ? colors.navy : colors.mutedLight }}
                 numberOfLines={1}
               >
-                {selectedUni ? selectedUni.name : 'Select a university'}
+                {selectedUni ? selectedUni.name : tr('createClub.chooseUniversity')}
               </Text>
               <Icon name="chevron-down" size={20} color={colors.navy} />
             </PressableScale>
           </View>
 
           <TextField
-            label="Description"
+            label={tr('createClub.descriptionLabel')}
             value={description}
             onChangeText={setDescription}
-            placeholder="What does your club do?"
+            placeholder={tr('createClub.descriptionPlaceholder')}
             multiline
             height={120}
             maxLength={500}
@@ -221,10 +223,10 @@ export default function CreateClubScreen() {
           />
 
           <TextField
-            label="Facebook page (optional, but helps approval)"
+            label={tr('createClub.facebookLabel')}
             value={facebook}
             onChangeText={setFacebook}
-            placeholder="facebook.com/yourclub"
+            placeholder={tr('createClub.facebookPlaceholder')}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
@@ -232,10 +234,10 @@ export default function CreateClubScreen() {
           />
 
           <TextField
-            label="Instagram account (optional, but helps approval)"
+            label={tr('createClub.instagramLabel')}
             value={instagram}
             onChangeText={setInstagram}
-            placeholder="instagram.com/yourclub"
+            placeholder={tr('createClub.instagramPlaceholder')}
             autoCapitalize="none"
             autoCorrect={false}
             keyboardType="url"
@@ -248,12 +250,12 @@ export default function CreateClubScreen() {
 
         {!canSubmit && !submitting && missing.length > 0 && (
           <Text style={{ textAlign: 'center', color: colors.muted, fontSize: 13, lineHeight: 19, marginBottom: 14 }}>
-            Still needed: {missing.join(', ')}
+            {tr('createClub.stillNeeded')}: {missing.join(', ')}
           </Text>
         )}
 
         <Button
-          label={submitting ? 'Verifying your club…' : 'Submit for verification'}
+          label={submitting ? tr('createClub.verifying') : tr('createClub.submit')}
           size="lg"
           fullWidth
           loading={submitting}
@@ -262,7 +264,7 @@ export default function CreateClubScreen() {
         />
         {submitting && (
           <Text style={{ textAlign: 'center', color: colors.muted, fontSize: 13, lineHeight: 19, marginTop: 12 }}>
-            Our AI is searching the web for your club. This can take up to a minute.
+            {tr('createClub.searching')}
           </Text>
         )}
 
@@ -272,7 +274,7 @@ export default function CreateClubScreen() {
           accessibilityRole="button"
           style={{ textAlign: 'center', color: colors.muted, fontSize: 14, textDecorationLine: 'underline', marginTop: 24, paddingVertical: 8 }}
         >
-          I'm not a club — continue as a student
+          {tr('createClub.continueAsStudent')}
         </Text>
       </ScrollView>
 

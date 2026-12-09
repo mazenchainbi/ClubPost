@@ -4,6 +4,7 @@ import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
 import { useTheme } from '../../../lib/theme-context';
+import { useLanguage } from '../../../lib/language-context';
 import Screen from '../../../components/ui/Screen';
 import Avatar from '../../../components/Avatar';
 import Button from '../../../components/ui/Button';
@@ -27,6 +28,7 @@ function openProject(url: string) {
 
 export default function MemberAchievementsScreen() {
   const { colors, type: t, shadows } = useTheme();
+  const { t: tr, language } = useLanguage();
   const router = useRouter();
   const supabase = useSupabase();
   const { user } = useUser();
@@ -41,7 +43,7 @@ export default function MemberAchievementsScreen() {
 
   const load = useCallback(async () => {
     if (!memberId || memberId.length > 256) {
-      setErrorMessage('This member profile could not be found.');
+      setErrorMessage(tr('common.memberNotFound'));
       setLoading(false);
       return;
     }
@@ -54,7 +56,7 @@ export default function MemberAchievementsScreen() {
     setItems((data ?? []) as PublicAchievement[]);
     setErrorMessage(null);
     setLoading(false);
-  }, [memberId, supabase]);
+  }, [memberId, supabase, tr]);
 
   useFocusEffect(
     useCallback(() => {
@@ -62,13 +64,13 @@ export default function MemberAchievementsScreen() {
       setLoading(true);
       load().catch((error: unknown) => {
         if (!active) return;
-        setErrorMessage(error instanceof Error ? error.message : 'Could not load this member’s achievements.');
+        setErrorMessage(error instanceof Error ? error.message : tr('member.loadFailed'));
         setLoading(false);
       });
       return () => {
         active = false;
       };
-    }, [load])
+    }, [load, tr])
   );
 
   const refresh = async () => {
@@ -76,27 +78,27 @@ export default function MemberAchievementsScreen() {
     try {
       await load();
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : 'Could not refresh this profile.');
+      setErrorMessage(error instanceof Error ? error.message : tr('member.refreshFailed'));
     } finally {
       setRefreshing(false);
     }
   };
 
-  const name = items[0]?.owner_name || routeName || 'ClubPost member';
+  const name = items[0]?.owner_name || routeName || tr('common.member');
   const avatarUrl = items[0]?.owner_avatar_url || routeAvatar || null;
   const isOwnProfile = Boolean(user?.id && memberId === user.id);
 
   return (
     <Screen padded>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 20 }}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Go back" style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel={tr('common.back')} style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
           <Icon name="arrow-left" size={20} color={colors.navy} />
         </Pressable>
         <View style={{ flex: 1 }}>
-          <Text style={t.heading}>Achievements</Text>
-          <Text style={t.subtitle}>Community portfolio</Text>
+          <Text style={t.heading}>{tr('member.achievements')}</Text>
+          <Text style={t.subtitle}>{tr('member.portfolio')}</Text>
         </View>
-        {isOwnProfile ? <Button label="Manage" size="sm" onPress={() => router.push('/(tabs)/activities')} /> : null}
+        {isOwnProfile ? <Button label={tr('member.manage')} size="sm" onPress={() => router.push('/(tabs)/activities')} /> : null}
       </View>
 
       <ScrollView
@@ -109,26 +111,26 @@ export default function MemberAchievementsScreen() {
             <Avatar url={avatarUrl} name={name} size={82} kind="user" />
           </View>
           <Text style={{ color: colors.text, fontSize: 20, fontWeight: '800', marginTop: 12, textAlign: 'center' }} numberOfLines={2}>{name}</Text>
-          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 5 }}>Projects and milestones shared on ClubPost</Text>
+          <Text style={{ color: colors.muted, fontSize: 12, marginTop: 5 }}>{tr('member.projectsHint')}</Text>
         </View>
 
-        <Text style={[t.heading, { marginBottom: 12 }]}>Showcase</Text>
+        <Text style={[t.heading, { marginBottom: 12 }]}>{tr('member.showcase')}</Text>
 
         {loading ? (
           <View style={{ paddingVertical: 42, alignItems: 'center' }}>
             <ActivityIndicator color={colors.primary} size="large" />
-            <Text style={[t.subtitle, { marginTop: 10 }]}>Loading achievements…</Text>
+            <Text style={[t.subtitle, { marginTop: 10 }]}>{tr('member.loading')}</Text>
           </View>
         ) : errorMessage ? (
           <View style={{ padding: 18, borderRadius: 16, backgroundColor: colors.dangerBg }}>
             <Text style={{ color: colors.danger, lineHeight: 20 }}>{errorMessage}</Text>
-            <Button label="Retry" size="sm" onPress={refresh} style={{ alignSelf: 'flex-start', marginTop: 12 }} />
+            <Button label={tr('activities.retry')} size="sm" onPress={refresh} style={{ alignSelf: 'flex-start', marginTop: 12 }} />
           </View>
         ) : items.length === 0 ? (
           <View style={{ alignItems: 'center', paddingHorizontal: 22, paddingVertical: 32 }}>
             <Icon name="trophy" size={34} color={colors.mutedLight} />
-            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700', marginTop: 12 }}>No achievements shared yet</Text>
-            <Text style={[t.subtitle, { textAlign: 'center', marginTop: 6 }]}>When this member adds projects or milestones, they’ll appear here.</Text>
+            <Text style={{ color: colors.text, fontSize: 16, fontWeight: '700', marginTop: 12 }}>{tr('member.noAchievements')}</Text>
+            <Text style={[t.subtitle, { textAlign: 'center', marginTop: 6 }]}>{tr('member.emptyHint')}</Text>
           </View>
         ) : (
           items.map((item) => (
@@ -139,14 +141,14 @@ export default function MemberAchievementsScreen() {
                 </View>
                 <View style={{ flex: 1 }}>
                   <Text style={{ color: colors.text, fontSize: 16, lineHeight: 21, fontWeight: '800' }}>{item.title}</Text>
-                  <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>{new Date(item.created_at).toLocaleDateString()}</Text>
+                  <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3 }}>{new Date(item.created_at).toLocaleDateString(language)}</Text>
                 </View>
               </View>
               {item.description ? <Text style={{ color: colors.text, fontSize: 14, lineHeight: 21, marginTop: 13 }}>{item.description}</Text> : null}
               {item.project_url ? (
                 <Pressable onPress={() => openProject(item.project_url!)} accessibilityRole="link" style={{ alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', backgroundColor: colors.tint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 9, marginTop: 13 }}>
                   <Icon name="external-link" size={15} color={colors.primary} />
-                  <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700', marginLeft: 7 }}>View project / repository</Text>
+                  <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700', marginLeft: 7 }}>{tr('activities.viewProject')}</Text>
                 </Pressable>
               ) : null}
             </Card>

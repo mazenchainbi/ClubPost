@@ -1,4 +1,5 @@
 import { useTheme } from '../../../lib/theme-context';
+import { useLanguage } from '../../../lib/language-context';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   ActivityIndicator,
@@ -38,6 +39,7 @@ const GROUP_GAP_MS = 5 * 60 * 1000; // messages further apart than this start a 
 
 export default function ChatScreen() {
   const { colors, shadows } = useTheme();
+  const { t: tr, language } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const keyboard = useKeyboard();
@@ -52,7 +54,7 @@ export default function ChatScreen() {
   }>();
 
   const conversationId = Number(params.conversationId);
-  const title = params.title ?? 'Chat';
+  const title = params.title ?? tr('chat.titleFallback');
   const userId = user?.id;
   const senderType: 'student' | 'club' =
     userId && params.clubOwnerId === userId ? 'club' : 'student';
@@ -156,13 +158,13 @@ export default function ChatScreen() {
     for (const m of messages) {
       const k = dayKey(m.created_at);
       if (k !== lastDay) {
-        out.push({ type: 'day', key: `day-${k}`, label: dayLabel(m.created_at) });
+        out.push({ type: 'day', key: `day-${k}`, label: dayLabel(m.created_at, language) });
         lastDay = k;
       }
       out.push({ type: 'msg', key: `msg-${m.id}`, message: m });
     }
     return out;
-  }, [messages]);
+  }, [messages, language]);
 
   const canSend = !!text.trim() && !sending;
 
@@ -198,7 +200,7 @@ export default function ChatScreen() {
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)/messages'))}
           hitSlop={12}
           accessibilityRole="button"
-          accessibilityLabel="Go back"
+          accessibilityLabel={tr('chat.goBack')}
           style={{ marginRight: 12 }}
         >
           <Icon name="arrow-left" size={24} color={colors.navy} />
@@ -285,7 +287,7 @@ export default function ChatScreen() {
                         color: isMine ? colors.onPrimary : colors.muted,
                       }}
                     >
-                      {clockTime(m.created_at)}
+                      {clockTime(m.created_at, language)}
                     </Text>
                   )}
                 </View>
@@ -294,7 +296,7 @@ export default function ChatScreen() {
           }}
           ListEmptyComponent={
             <Text style={{ textAlign: 'center', color: colors.muted, marginTop: 64, paddingHorizontal: 24, lineHeight: 21 }}>
-              Say hello to {title} to start the conversation.
+              {tr('chat.emptyWithName', { name: title })}
             </Text>
           }
         />
@@ -316,7 +318,7 @@ export default function ChatScreen() {
         <TextInput
           value={text}
           onChangeText={setText}
-          placeholder="Type a message…"
+          placeholder={tr('chat.typeMessage')}
           placeholderTextColor={colors.mutedLight}
           multiline
           maxLength={2000}
@@ -339,7 +341,7 @@ export default function ChatScreen() {
           onPress={sendMessage}
           disabled={!canSend}
           accessibilityRole="button"
-          accessibilityLabel="Send message"
+          accessibilityLabel={tr('chat.send')}
           style={({ pressed }) => [
             {
               width: 46,

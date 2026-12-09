@@ -1,4 +1,5 @@
 import { useTheme } from '../../../lib/theme-context';
+import { useLanguage } from '../../../lib/language-context';
 import { StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -12,6 +13,7 @@ import { APP_NAME } from '../../../lib/config';
 
 export default function WelcomeScreen() {
   const { resolvedMode, colors } = useTheme();
+  const { t: tr } = useLanguage();
   const isDark = resolvedMode === 'dark';
   const router = useRouter();
   const insets = useSafeAreaInsets();
@@ -54,7 +56,7 @@ export default function WelcomeScreen() {
           {APP_NAME}
         </Text>
         <Text style={{ fontSize: 15, color: colors.primary, fontWeight: '600', marginTop: 4 }}>
-          Connect • Join • Belong
+          {tr('welcome.tagline')}
         </Text>
       </View>
 
@@ -62,16 +64,16 @@ export default function WelcomeScreen() {
       <View style={{ flex: 1 }} />
       <View style={{ paddingHorizontal: 28, paddingBottom: Math.max(insets.bottom, 16) + 16 }}>
         <Text style={{ color: '#fff', fontSize: 21, fontWeight: '600', textAlign: 'center', lineHeight: 28, marginBottom: 22 }}>
-          Your university clubs{'\n'}in one place
+          {tr('welcome.headline')}
         </Text>
-        <Button label="Get Started" variant="light" size="lg" iconRight="arrow-right" fullWidth onPress={goToAuth} />
+        <Button label={tr('welcome.getStarted')} variant="light" size="lg" iconRight="arrow-right" fullWidth onPress={goToAuth} />
         <Text
           onPress={goToAuth}
           suppressHighlighting
           accessibilityRole="button"
           style={{ color: '#fff', fontSize: 16, fontWeight: '600', textAlign: 'center', paddingVertical: 18 }}
         >
-          Sign In
+          {tr('welcome.signIn')}
         </Text>
       </View>
     </View>

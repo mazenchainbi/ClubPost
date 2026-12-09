@@ -1,4 +1,6 @@
 import { useTheme } from '../../../lib/theme-context';
+import { useLanguage } from '../../../lib/language-context';
+import { LANGUAGE_NAMES } from '../../../lib/translations';
 import { useCallback, useState, type ReactNode } from 'react';
 import { Alert, Linking, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -78,12 +80,13 @@ function MenuRow({
 
 function StatusPill({ status }: { status: 'pending' | 'approved' | 'rejected' }) {
   const { colors } = useTheme();
+  const { t: tr } = useLanguage();
   const cfg =
     status === 'approved'
-      ? { label: 'Verified', fg: colors.success, bg: colors.successBg }
+      ? { label: tr('common.verified'), fg: colors.success, bg: colors.successBg }
       : status === 'pending'
-        ? { label: 'Under review', fg: colors.warningText, bg: colors.warningBg }
-        : { label: 'Rejected', fg: colors.danger, bg: colors.dangerBg };
+        ? { label: tr('common.underReview'), fg: colors.warningText, bg: colors.warningBg }
+        : { label: tr('common.rejected'), fg: colors.danger, bg: colors.dangerBg };
   return (
     <View style={{ alignSelf: 'flex-start', backgroundColor: cfg.bg, borderRadius: radii.pill, paddingHorizontal: 10, paddingVertical: 3, marginTop: 5 }}>
       <Text style={{ color: cfg.fg, fontSize: 12, fontWeight: '700' }}>{cfg.label}</Text>
@@ -91,14 +94,22 @@ function StatusPill({ status }: { status: 'pending' | 'approved' | 'rejected' })
   );
 }
 
-const THEME_OPTIONS: { mode: ThemeMode; label: string; icon: IconName }[] = [
-  { mode: 'system', label: 'System', icon: 'smartphone' },
-  { mode: 'light', label: 'Light', icon: 'sun' },
-  { mode: 'dark', label: 'Dark', icon: 'moon' },
+const THEME_OPTIONS: { mode: ThemeMode; icon: IconName }[] = [
+  { mode: 'system', icon: 'smartphone' },
+  { mode: 'light', icon: 'sun' },
+  { mode: 'dark', icon: 'moon' },
 ];
+
+const LANGUAGE_OPTIONS = [
+  { value: 'system', labelKey: 'profile.deviceLanguage', icon: 'smartphone' },
+  { value: 'en', labelKey: 'profile.english', icon: 'globe' },
+  { value: 'fr', labelKey: 'profile.french', icon: 'globe' },
+  { value: 'ar', labelKey: 'profile.arabic', icon: 'globe' },
+] as const;
 
 export default function ProfileScreen() {
   const { mode, setMode, colors, shadows, type: t } = useTheme();
+  const { preference: languagePreference, language, setPreference: setLanguagePreference, t: tr } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const supabase = useSupabase();
@@ -120,23 +131,23 @@ export default function ProfileScreen() {
     }, [supabase, userId])
   );
 
-  const name = user?.fullName || user?.username || user?.primaryEmailAddress?.emailAddress || 'Student';
-  const subtitle = role === 'club' ? 'Club representative' : 'Student';
+  const name = user?.fullName || user?.username || user?.primaryEmailAddress?.emailAddress || tr('common.student');
+  const subtitle = role === 'club' ? tr('common.clubRepresentative') : tr('common.student');
 
   // Both stats are always shown (a dash while loading) so the card never changes size when the number arrives
   const stats: Stat[] = [
-    { value: followedIds.length, label: 'Following' },
-    { value: likesGiven ?? '–', label: 'Likes' },
+    { value: followedIds.length, label: tr('profile.following') },
+    { value: likesGiven ?? '–', label: tr('profile.likes') },
   ];
 
   const confirmLogout = () => {
-    Alert.alert('Log out', 'Are you sure you want to log out?', [
-      { text: 'Cancel', style: 'cancel' },
+    Alert.alert(tr('profile.logout'), tr('profile.logoutConfirm'), [
+      { text: tr('common.cancel'), style: 'cancel' },
       {
-        text: 'Log out',
+        text: tr('profile.logout'),
         style: 'destructive',
         onPress: () => {
-          signOut().catch((e: unknown) => Alert.alert('Error', e instanceof Error ? e.message : 'Could not log out.'));
+          signOut().catch((e: unknown) => Alert.alert(tr('common.error'), e instanceof Error ? e.message : tr('profile.logoutFailed')));
         },
       },
     ]);
@@ -194,8 +205,8 @@ export default function ProfileScreen() {
                 <Icon name="sun" size={21} color={colors.primary} />
               </View>
               <View style={{ flex: 1 }}>
-                <Text style={[t.heading, { fontSize: 16 }]}>Appearance</Text>
-                <Text style={[t.subtitle, { marginTop: 2 }]}>Choose how ClubPost looks</Text>
+                <Text style={[t.heading, { fontSize: 16 }]}>{tr('profile.appearance')}</Text>
+                <Text style={[t.subtitle, { marginTop: 2 }]}>{tr('profile.appearanceHint')}</Text>
               </View>
             </View>
 
@@ -216,7 +227,7 @@ export default function ProfileScreen() {
                     key={option.mode}
                     onPress={() => {
                       setMode(option.mode).catch(() =>
-                        Alert.alert('Theme not saved', 'Your appearance was changed for this session, but could not be saved to your account.'),
+                        Alert.alert(tr('common.error'), tr('profile.themeSaveFailed')),
                       );
                     }}
                     style={{ flex: 1 }}
@@ -238,14 +249,93 @@ export default function ProfileScreen() {
                         color: selected ? colors.onPrimary : colors.muted,
                       }}
                     >
-                      {option.label}
+                      {option.mode === 'system' ? tr('profile.systemMode') : option.mode === 'light' ? tr('profile.lightLabel') : tr('profile.darkLabel')}
                     </Text>
                   </PressableScale>
                 );
               })}
             </View>
             <Text style={{ color: colors.muted, fontSize: 12, marginTop: 10, lineHeight: 17 }}>
-              {mode === 'system' ? 'Follows your device appearance settings.' : `ClubPost is set to ${mode} mode.`}
+              {mode === 'system' ? tr('profile.systemAppearance') : mode === 'light' ? tr('profile.lightMode') : tr('profile.darkMode')}
+            </Text>
+          </View>
+
+          <View
+            style={{
+              marginTop: 16,
+              marginBottom: 4,
+              padding: 16,
+              borderRadius: radii.lg,
+              backgroundColor: colors.surface,
+              borderWidth: 1,
+              borderColor: colors.border,
+              ...shadows.card,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
+              <View
+                style={{
+                  width: 42,
+                  height: 42,
+                  borderRadius: 14,
+                  backgroundColor: colors.tint,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginRight: 12,
+                }}
+              >
+                <Icon name="globe" size={21} color={colors.primary} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Text style={[t.heading, { fontSize: 16 }]}>{tr('profile.language')}</Text>
+                <Text style={[t.subtitle, { marginTop: 2 }]}>{tr('profile.languageHint')}</Text>
+              </View>
+            </View>
+
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between' }}>
+              {LANGUAGE_OPTIONS.map((option) => {
+                const selected = languagePreference === option.value;
+                return (
+                  <PressableScale
+                    key={option.value}
+                    onPress={() => {
+                      setLanguagePreference(option.value).catch(() =>
+                        Alert.alert(tr('common.error'), tr('profile.languageSaveFailed')),
+                      );
+                    }}
+                    style={{ width: '48%', marginBottom: 9 }}
+                    contentStyle={({ pressed }) => ({
+                      minHeight: 48,
+                      paddingHorizontal: 12,
+                      paddingVertical: 10,
+                      borderRadius: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      backgroundColor: selected ? colors.primary : pressed ? colors.tint : colors.bg,
+                      borderWidth: 1,
+                      borderColor: selected ? colors.primary : colors.border,
+                    })}
+                  >
+                    <Icon name={option.icon} size={17} color={selected ? colors.onPrimary : colors.muted} />
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        flex: 1,
+                        marginLeft: 8,
+                        fontSize: 12,
+                        fontWeight: selected ? '700' : '600',
+                        color: selected ? colors.onPrimary : colors.text,
+                      }}
+                    >
+                      {tr(option.labelKey)}
+                    </Text>
+                    {selected ? <Icon name="check" size={15} color={colors.onPrimary} /> : null}
+                  </PressableScale>
+                );
+              })}
+            </View>
+            <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2, lineHeight: 17 }}>
+              {tr('profile.detectedLanguage', { language: LANGUAGE_NAMES[language] })}
             </Text>
           </View>
 
@@ -261,7 +351,7 @@ export default function ProfileScreen() {
                     <Text style={{ fontWeight: '700', fontSize: 16, color: colors.navy }} numberOfLines={1}>
                       {myClub.name}
                     </Text>
-                    <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>Your club</Text>
+                    <Text style={{ color: colors.muted, fontSize: 13, marginTop: 2 }}>{tr('profile.yourClub')}</Text>
                     <StatusPill status={myClub.status} />
                   </View>
                   <Icon name="chevron-right" size={20} color={colors.mutedLight} />
@@ -271,28 +361,28 @@ export default function ProfileScreen() {
           )}
 
           <View style={{ marginTop: 22 }}>
-            <MenuRow icon="users" label="My Clubs" onPress={() => router.push('/my-clubs')} />
+            <MenuRow icon="users" label={tr('profile.myClubs')} onPress={() => router.push('/my-clubs')} />
             <MenuRow
               icon="user"
-              label="View public profile"
+              label={tr('profile.viewPublicProfile')}
               onPress={() => {
                 if (user?.id) {
                   router.push({ pathname: '/member/[id]', params: { id: user.id, name, avatarUrl: user.imageUrl ?? '' } });
                 }
               }}
             />
-            <MenuRow icon="settings" label="Settings" onPress={() => router.push('/account')} />
+            <MenuRow icon="settings" label={tr('profile.settings')} onPress={() => router.push('/account')} />
             {!!SUPPORT_EMAIL && (
               <MenuRow
                 icon="help"
-                label="Help & Support"
-                onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => Alert.alert('Error', 'Could not open your mail app.'))}
+                label={tr('profile.helpSupport')}
+                onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => Alert.alert(tr('common.error'), tr('profile.openMailFailed')))}
               />
             )}
-            <MenuRow icon="shield" label="Privacy & Confidentiality" onPress={() => router.push('/privacy')} />
-            <MenuRow icon="book-open" label="Community Rules" onPress={() => router.push('/community-rules')} />
+            <MenuRow icon="shield" label={tr('profile.privacy')} onPress={() => router.push('/privacy')} />
+            <MenuRow icon="book-open" label={tr('profile.rules')} onPress={() => router.push('/community-rules')} />
             <View style={{ height: 6 }} />
-            <MenuRow icon="log-out" label="Log Out" danger onPress={confirmLogout} />
+            <MenuRow icon="log-out" label={tr('profile.logout')} danger onPress={confirmLogout} />
           </View>
         </View>
       </ScrollView>

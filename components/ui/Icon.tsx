@@ -55,6 +55,7 @@ const PATHS = {
   'external-link': ['M14 3h7v7', 'M10 14L21 3', 'M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6'],
   shield: ['M12 22s8-4 8-11V5l-8-3-8 3v6c0 7 8 11 8 11z', 'M9 12l2 2 4-4'],
   'book-open': ['M2 4.5A2.5 2.5 0 0 1 4.5 2H11v19H4.5A2.5 2.5 0 0 0 2 23.5z', 'M22 4.5A2.5 2.5 0 0 0 19.5 2H13v19h6.5a2.5 2.5 0 0 1 2.5 2.5z'],
+  globe: [circle(12, 12, 10), 'M2 12h20', 'M12 2a15.3 15.3 0 0 1 0 20', 'M12 2a15.3 15.3 0 0 0 0 20'],
   // university building
   university: ['M3 21h18', 'M3 10l9-6 9 6', 'M5 10v8', 'M9.5 10v8', 'M14.5 10v8', 'M19 10v8'],
 } as const;
@@ -75,10 +76,13 @@ export default function Icon({
   filled?: boolean;
 }) {
   const { colors } = useTheme();
-  const resolvedColor = color ?? colors.navy;
+  const resolvedColor = color ?? colors.navy ?? '#142B59';
+  // Keep the icon resilient if a dynamic caller supplies an unsupported name.
+  const paths = PATHS[name] ?? PATHS.help;
+
   return (
     <Svg width={size} height={size} viewBox="0 0 24 24">
-      {PATHS[name].map((d, i) => (
+      {paths.map((d, i) => (
         <Path
           key={i}
           d={d}

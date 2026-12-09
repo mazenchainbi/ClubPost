@@ -28,9 +28,14 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#208AEF",
-          "image": "./assets/images/splash-icon.png",
-          "imageWidth": 76
+          "backgroundColor": "#1769F5",
+          "image": "./assets/images/branding/clubpost-splash.png",
+          "imageWidth": 260,
+          "resizeMode": "contain",
+          "dark": {
+            "backgroundColor": "#1769F5",
+            "image": "./assets/images/branding/clubpost-splash.png"
+          }
         }
       ],
       "@clerk/expo",
@@ -38,6 +43,17 @@
         "@clerk/expo-native-components",
         {
           "theme": "./clerk-theme.json"
+        }
+      ],
+      [
+        "expo-localization",
+        {
+          "supportsRTL": true,
+          "forcesRTL": false,
+          "supportedLocales": {
+            "ios": ["en", "fr", "ar"],
+            "android": ["en", "fr", "ar"]
+          }
         }
       ],
       "expo-secure-store",

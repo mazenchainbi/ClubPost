@@ -1,4 +1,5 @@
 import { useTheme } from '../../lib/theme-context';
+import { useLanguage } from '../../lib/language-context';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import * as ImagePicker from 'expo-image-picker';
@@ -31,6 +32,7 @@ type EditablePost = {
 
 export default function CreatePostScreen() {
   const { colors, type: t } = useTheme();
+  const { t: tr } = useLanguage();
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const editPostId = params.id ? Number(params.id) : null;
@@ -57,7 +59,7 @@ export default function CreatePostScreen() {
     }
     if (!user?.id || editPostId === null) {
       setLoadingExisting(false);
-      if (!user?.id) setError('Sign in to edit this post.');
+      if (!user?.id) setError(tr('post.loadFailed'));
       return;
     }
 
@@ -74,7 +76,7 @@ export default function CreatePostScreen() {
         if (loadError) {
           setError(loadError.message);
         } else if (!data) {
-          setError('This post was not found or you are not allowed to edit it.');
+          setError(tr('post.loadFailed'));
         } else {
           const loadedPost = data as unknown as EditablePost;
           setEditPost(loadedPost);
@@ -88,7 +90,7 @@ export default function CreatePostScreen() {
     return () => {
       active = false;
     };
-  }, [editPostId, isEditing, supabase, user?.id]);
+  }, [editPostId, isEditing, supabase, user?.id, tr]);
 
   const canPost = myClub?.status === 'approved';
   const busy = saving || pickingImage || loadingExisting;
@@ -107,7 +109,7 @@ export default function CreatePostScreen() {
     try {
       const permission = await ImagePicker.requestMediaLibraryPermissionsAsync();
       if (!permission.granted) {
-        setError('Please allow photo library access to attach an image.');
+        setError(tr('post.photoPermission'));
         return;
       }
 
@@ -122,7 +124,7 @@ export default function CreatePostScreen() {
         setImageUri(result.assets[0].uri);
       }
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : 'Could not open photo library.';
+      const message = err instanceof Error ? err.message : tr('post.openGalleryFailed');
       setError(message);
     } finally {
       setPickingImage(false);
@@ -137,7 +139,7 @@ export default function CreatePostScreen() {
     const filePath = `club-${clubId}/${Date.now()}.${ext}`;
 
     const response = await fetch(uri);
-    if (!response.ok) throw new Error('Could not read the selected image file.');
+    if (!response.ok) throw new Error(tr('post.readImageFailed'));
     const blob = await response.blob();
 
     const { error: uploadError } = await supabase.storage.from(BUCKET_NAME).upload(filePath, blob, {
@@ -148,7 +150,7 @@ export default function CreatePostScreen() {
     if (uploadError) throw new Error(`Storage upload: ${uploadError.message}`);
 
     const { data } = supabase.storage.from(BUCKET_NAME).getPublicUrl(filePath);
-    if (!data?.publicUrl) throw new Error('Could not get public image URL.');
+    if (!data?.publicUrl) throw new Error(tr('post.publicImageUrlFailed'));
     return data.publicUrl;
   };
 
@@ -174,7 +176,7 @@ export default function CreatePostScreen() {
           .maybeSingle();
 
         if (updateError) throw new Error(`Post update: ${updateError.message}`);
-        if (!data) throw new Error('This post could not be updated. Check the post ownership policy in Supabase.');
+        if (!data) throw new Error(tr('post.updateOwnershipFailed'));
       } else if (myClub) {
         const imageUrl = imageUri ? await uploadPostImage(imageUri, myClub.id) : null;
         const { error: insertError } = await supabase.from('posts').insert({
@@ -188,7 +190,7 @@ export default function CreatePostScreen() {
 
       router.back();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : isEditing ? 'Failed to update post.' : 'Failed to publish post.';
+      const message = err instanceof Error ? err.message : isEditing ? tr('post.failedUpdate') : tr('post.failedPublish');
       setError(message);
     } finally {
       setSaving(false);
@@ -198,10 +200,10 @@ export default function CreatePostScreen() {
   const topPad = Platform.OS === 'android' ? insets.top + 12 : 20;
   const blockedMessage =
     myClub?.status === 'pending'
-      ? 'Your club is still under review. You can post as soon as it is approved.'
+      ? tr('post.clubPending')
       : myClub?.status === 'rejected'
-        ? 'Your club request was rejected, so posting is unavailable.'
-        : 'Only verified clubs can post.';
+        ? tr('post.clubRejected')
+        : tr('post.onlyVerified');
 
   const clubRelation = editPost?.clubs;
   const displayedClub = Array.isArray(clubRelation) ? clubRelation[0] : clubRelation;
@@ -219,11 +221,11 @@ export default function CreatePostScreen() {
           accessibilityRole="button"
           style={{ color: colors.muted, fontSize: 16, paddingVertical: 8, minWidth: 68 }}
         >
-          Cancel
+          {tr('common.cancel')}
         </Text>
-        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.navy }}>{isEditing ? 'Edit post' : 'New post'}</Text>
+        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.navy }}>{isEditing ? tr('post.editTitle') : tr('post.newTitle')}</Text>
         <Button
-          label={isEditing ? 'Save' : 'Post'}
+          label={isEditing ? tr('common.save') : tr('post.publish')}
           size="sm"
           loading={saving}
           disabled={!canSubmit}
@@ -240,7 +242,7 @@ export default function CreatePostScreen() {
         </View>
       ) : isEditing && !editPost ? (
         <View style={{ paddingHorizontal: 20 }}>
-          {error ? <Banner>{error}</Banner> : <Banner kind="notice">Could not load this post.</Banner>}
+          {error ? <Banner>{error}</Banner> : <Banner kind="notice">{tr('post.loadFailed')}</Banner>}
         </View>
       ) : (
         <ScrollView
@@ -260,7 +262,7 @@ export default function CreatePostScreen() {
               shape="rounded"
             />
             <View style={{ marginLeft: 10, flex: 1 }}>
-              <Text style={[t.caption]}>{isEditing ? 'Editing post from' : 'Posting as'}</Text>
+              <Text style={[t.caption]}>{isEditing ? tr('post.editingFrom') : tr('post.postingAs')}</Text>
               <Text style={{ fontSize: 15, fontWeight: '700', color: colors.navy }} numberOfLines={1}>
                 {displayedClub?.name ?? myClub?.name ?? 'Your club'}
               </Text>
@@ -277,7 +279,7 @@ export default function CreatePostScreen() {
                 />
                 <IconButton
                   icon="x"
-                  label="Remove photo"
+                  label={tr('post.removePhoto')}
                   size={34}
                   disabled={busy}
                   onPress={() => {
@@ -293,7 +295,7 @@ export default function CreatePostScreen() {
                 accessibilityRole="button"
                 style={{ alignSelf: 'center', color: colors.primary, fontWeight: '600', fontSize: 14, paddingVertical: 10 }}
               >
-                Change photo
+                {tr('post.changePhoto')}
               </Text>
             </FadeIn>
           ) : (
@@ -301,7 +303,7 @@ export default function CreatePostScreen() {
               onPress={pickImage}
               disabled={busy}
               accessibilityRole="button"
-              accessibilityLabel="Add a photo"
+              accessibilityLabel={tr('post.addPhoto')}
               scaleTo={0.985}
               style={{
                 marginBottom: 18,
@@ -326,8 +328,8 @@ export default function CreatePostScreen() {
                   <View style={{ width: 56, height: 56, borderRadius: 28, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginBottom: 12 }}>
                     <Icon name="image" size={26} color={colors.primary} />
                   </View>
-                  <Text style={{ color: colors.navy, fontWeight: '700', fontSize: 16 }}>Add a photo</Text>
-                  <Text style={{ color: colors.muted, fontSize: 13, marginTop: 3 }}>Tap to choose from your gallery</Text>
+                  <Text style={{ color: colors.navy, fontWeight: '700', fontSize: 16 }}>{tr('post.addPhoto')}</Text>
+                  <Text style={{ color: colors.muted, fontSize: 13, marginTop: 3 }}>{tr('post.photoHint')}</Text>
                 </>
               )}
             </PressableScale>
@@ -337,7 +339,7 @@ export default function CreatePostScreen() {
             value={content}
             onChangeText={setContent}
             editable={!busy}
-            placeholder="Write a description…"
+            placeholder={tr('post.descriptionPlaceholder')}
             multiline
             height={150}
             maxLength={2000}

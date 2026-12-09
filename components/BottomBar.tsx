@@ -1,27 +1,47 @@
+
 import { useEffect, useRef } from 'react';
-import { Animated, Easing, Pressable, Text, View } from 'react-native';
+import {
+  Animated,
+  Easing,
+  Pressable,
+  Text,
+  View,
+} from 'react-native';
 import { useTheme } from '../lib/theme-context';
+import { useLanguage } from '../lib/language-context';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import Icon, { type IconName } from './ui/Icon';
 import Avatar from './Avatar';
 
+const TABS = {
+  index: { label: 'nav.home', icon: 'home' },
+  clubs: { label: 'nav.clubs', icon: 'users' },
+  activities: { label: 'nav.activities', icon: 'activity' },
+  messages: { label: 'nav.messages', icon: 'message' },
+  profile: { label: 'nav.profile', icon: 'user' },
+} as const;
 
-const TABS: Record<string, { label: string; icon: IconName }> = {
-  index: { label: 'Home', icon: 'home' },
-  clubs: { label: 'Clubs', icon: 'users' },
-  activities: { label: 'Activities', icon: 'activity' },
-  messages: { label: 'Messages', icon: 'message' },
-  profile: { label: 'Profile', icon: 'user' },
-};
+type TabName = keyof typeof TABS;
+
+function isTabName(name: string): name is TabName {
+  return Object.prototype.hasOwnProperty.call(TABS, name);
+}
 
 type BarProps = {
-  state: { index: number; routes: { key: string; name: string; params?: object }[] };
+  state: {
+    index: number;
+    routes: {
+      key: string;
+      name: string;
+      params?: object;
+    }[];
+  };
   navigation?: any;
 };
 
-const HREFS: Record<string, string> = {
+const HREFS: Record<TabName, string> = {
   index: '/(tabs)',
   clubs: '/(tabs)/clubs',
   activities: '/(tabs)/activities',
@@ -36,15 +56,20 @@ function TabButton({
   avatarUrl,
   avatarName,
 }: {
-  name: string;
+  name: TabName;
   focused: boolean;
   onPress: () => void;
   avatarUrl?: string;
   avatarName: string;
 }) {
   const { colors } = useTheme();
+  const { t } = useLanguage();
+
   const cfg = TABS[name];
-  const focusProgress = useRef(new Animated.Value(focused ? 1 : 0)).current;
+
+  const focusProgress = useRef(
+    new Animated.Value(focused ? 1 : 0)
+  ).current;
 
   useEffect(() => {
     const animation = Animated.timing(focusProgress, {
@@ -55,6 +80,7 @@ function TabButton({
     });
 
     animation.start();
+
     return () => animation.stop();
   }, [focusProgress, focused]);
 
@@ -62,6 +88,7 @@ function TabButton({
     inputRange: [0, 1],
     outputRange: [1, 1.06],
   });
+
   const indicatorScale = focusProgress.interpolate({
     inputRange: [0, 1],
     outputRange: [0.65, 1],
@@ -71,9 +98,13 @@ function TabButton({
     <Pressable
       onPress={onPress}
       accessibilityRole="button"
-      accessibilityLabel={cfg.label}
+      accessibilityLabel={t(cfg.label)}
       accessibilityState={{ selected: focused }}
-      style={{ flex: 1, alignItems: 'center', paddingVertical: 2 }}
+      style={{
+        flex: 1,
+        alignItems: 'center',
+        paddingVertical: 2,
+      }}
     >
       <Animated.View
         style={{
@@ -85,9 +116,24 @@ function TabButton({
         }}
       >
         {name === 'profile' ? (
-          <Avatar url={avatarUrl} name={avatarName} size={26} kind="user" ring={focused ? colors.primary : undefined} />
+          <Avatar
+            url={avatarUrl}
+            name={avatarName}
+            size={26}
+            kind="user"
+            ring={focused ? colors.primary : undefined}
+          />
         ) : (
-          <Icon name={cfg.icon} size={24} color={focused ? colors.primary : colors.mutedLight} strokeWidth={focused ? 2.3 : 1.9} />
+          <Icon
+            name={cfg.icon as IconName}
+            size={24}
+            color={
+              focused
+                ? colors.primary
+                : colors.mutedLight
+            }
+            strokeWidth={focused ? 2.3 : 1.9}
+          />
         )}
       </Animated.View>
 
@@ -98,10 +144,12 @@ function TabButton({
           textAlign: 'center',
           fontSize: 11.5,
           fontWeight: focused ? '700' : '500',
-          color: focused ? colors.primary : colors.mutedLight,
+          color: focused
+            ? colors.primary
+            : colors.mutedLight,
         }}
       >
-        {cfg.label}
+        {t(cfg.label)}
       </Text>
 
       <Animated.View
@@ -119,13 +167,20 @@ function TabButton({
   );
 }
 
-// Lightweight custom tab bar: no per-tab animation loops or duplicate icon/avatar trees.
-export default function BottomBar({ state, navigation }: BarProps) {
+// Lightweight custom tab bar using native-driver animations.
+export default function BottomBar({
+  state,
+  navigation,
+}: BarProps) {
   const { colors, shadows } = useTheme();
   const insets = useSafeAreaInsets();
   const router = useRouter();
   const { user } = useUser();
-  const avatarName = user?.firstName ?? user?.fullName ?? '?';
+
+  const avatarName =
+    user?.firstName ??
+    user?.fullName ??
+    '?';
 
   return (
     <View
@@ -143,23 +198,39 @@ export default function BottomBar({ state, navigation }: BarProps) {
       ]}
     >
       {state.routes.map((route, index) => {
-        if (!TABS[route.name]) return null;
+        // Narrow the route name before accessing TABS or HREFS.
+        if (!isTabName(route.name)) {
+          return null;
+        }
+
+        const tabName = route.name;
         const focused = state.index === index;
 
         const onPress = () => {
           if (focused) return;
+
           if (navigation?.emit && navigation?.navigate) {
-            const event = navigation.emit({ type: 'tabPress', target: route.key, canPreventDefault: true });
-            if (!event.defaultPrevented) navigation.navigate(route.name, route.params);
+            const event = navigation.emit({
+              type: 'tabPress',
+              target: route.key,
+              canPreventDefault: true,
+            });
+
+            if (!event.defaultPrevented) {
+              navigation.navigate(
+                tabName,
+                route.params
+              );
+            }
           } else {
-            router.navigate(HREFS[route.name] as any);
+            router.navigate(HREFS[tabName] as any);
           }
         };
 
         return (
           <TabButton
             key={route.key}
-            name={route.name}
+            name={tabName}
             focused={focused}
             onPress={onPress}
             avatarUrl={user?.imageUrl}

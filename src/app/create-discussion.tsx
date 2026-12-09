@@ -1,4 +1,5 @@
 import { useTheme } from '../../lib/theme-context';
+import { useLanguage } from '../../lib/language-context';
 import { useEffect, useState } from 'react';
 import { ActivityIndicator, KeyboardAvoidingView, Platform, Pressable, ScrollView, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -10,7 +11,13 @@ import Banner from '../../components/ui/Banner';
 import Button from '../../components/ui/Button';
 import TextField from '../../components/ui/TextField';
 
-const TOPICS = ['General', 'Studies', 'Technology', 'Campus', 'Events'];
+const TOPICS = [
+  { value: 'General', label: 'discussion.topicGeneral' },
+  { value: 'Studies', label: 'discussion.topicStudies' },
+  { value: 'Technology', label: 'discussion.topicTechnology' },
+  { value: 'Campus', label: 'discussion.topicCampus' },
+  { value: 'Events', label: 'discussion.topicEvents' },
+] as const;
 
 type EditableDiscussion = {
   id: number;
@@ -22,6 +29,7 @@ type EditableDiscussion = {
 
 export default function CreateDiscussionScreen() {
   const { colors } = useTheme();
+  const { t: tr } = useLanguage();
   const router = useRouter();
   const params = useLocalSearchParams<{ id?: string }>();
   const editDiscussionId = params.id ? Number(params.id) : null;
@@ -58,7 +66,7 @@ export default function CreateDiscussionScreen() {
         if (loadError) {
           setError(loadError.message);
         } else if (!data) {
-          setError('This discussion was not found or you are not allowed to edit it.');
+          setError(tr('discussion.loadFailed'));
         } else {
           const loaded = data as EditableDiscussion;
           setDiscussion(loaded);
@@ -73,7 +81,7 @@ export default function CreateDiscussionScreen() {
     return () => {
       active = false;
     };
-  }, [editDiscussionId, isEditing, supabase, user?.id]);
+  }, [editDiscussionId, isEditing, supabase, user?.id, tr]);
 
   const canSubmit =
     Boolean(user?.id) &&
@@ -101,7 +109,7 @@ export default function CreateDiscussionScreen() {
           .maybeSingle();
 
         if (updateError) throw new Error(`Discussion update: ${updateError.message}`);
-        if (!data) throw new Error('This discussion could not be updated. Check the discussion ownership policy in Supabase.');
+        if (!data) throw new Error(tr('discussion.updateOwnershipFailed'));
       } else {
         const { error: insertError } = await supabase.from('discussions').insert({
           title: title.trim(),
@@ -115,7 +123,7 @@ export default function CreateDiscussionScreen() {
       }
       router.back();
     } catch (err: unknown) {
-      const message = err instanceof Error ? err.message : isEditing ? 'Could not update your discussion.' : 'Could not publish your discussion.';
+      const message = err instanceof Error ? err.message : isEditing ? tr('discussion.failedUpdate') : tr('discussion.failedPublish');
       setError(message);
     } finally {
       setSaving(false);
@@ -136,11 +144,11 @@ export default function CreateDiscussionScreen() {
           accessibilityRole="button"
           style={{ color: colors.muted, fontSize: 16, paddingVertical: 8, minWidth: 68 }}
         >
-          Cancel
+          {tr('common.cancel')}
         </Text>
-        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.navy }}>{isEditing ? 'Edit discussion' : 'New discussion'}</Text>
+        <Text style={{ fontSize: 18, fontWeight: '700', color: colors.navy }}>{isEditing ? tr('discussion.editTitle') : tr('discussion.newTitle')}</Text>
         <Button
-          label={isEditing ? 'Save' : 'Publish'}
+          label={isEditing ? tr('common.save') : tr('editor.publish')}
           size="sm"
           loading={saving}
           disabled={!canSubmit}
@@ -153,7 +161,7 @@ export default function CreateDiscussionScreen() {
         <ActivityIndicator color={colors.primary} size="large" style={{ marginTop: 44 }} />
       ) : isEditing && !discussion ? (
         <View style={{ paddingHorizontal: 20 }}>
-          {error ? <Banner>{error}</Banner> : <Banner kind="notice">Could not load this discussion.</Banner>}
+          {error ? <Banner>{error}</Banner> : <Banner kind="notice">{tr('discussion.loadFailed')}</Banner>}
         </View>
       ) : (
         <ScrollView
@@ -161,14 +169,14 @@ export default function CreateDiscussionScreen() {
           showsVerticalScrollIndicator={false}
           contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: insets.bottom + 36 }}
         >
-          <Text style={{ fontSize: 14, fontWeight: '700', color: colors.navy, marginBottom: 9 }}>Choose a topic</Text>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: colors.navy, marginBottom: 9 }}>{tr('discussion.chooseTopic')}</Text>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', marginBottom: 20 }}>
             {TOPICS.map((item) => {
-              const active = topic === item;
+              const active = topic === item.value;
               return (
                 <Pressable
-                  key={item}
-                  onPress={() => setTopic(item)}
+                  key={item.value}
+                  onPress={() => setTopic(item.value)}
                   accessibilityRole="button"
                   accessibilityState={{ selected: active }}
                   style={{
@@ -182,35 +190,35 @@ export default function CreateDiscussionScreen() {
                     borderColor: active ? colors.primary : colors.border,
                   }}
                 >
-                  <Text style={{ color: active ? colors.onPrimary : colors.muted, fontSize: 13, fontWeight: '700' }}>{item}</Text>
+                  <Text style={{ color: active ? colors.onPrimary : colors.muted, fontSize: 13, fontWeight: '700' }}>{tr(item.label)}</Text>
                 </Pressable>
               );
             })}
           </View>
 
           <TextField
-            label="Title"
+            label={tr('editor.title')}
             value={title}
             onChangeText={setTitle}
-            placeholder="What do you want to discuss?"
+            placeholder={tr('discussion.titlePlaceholder')}
             maxLength={120}
             counter
           />
           <TextField
-            label="Description"
+            label={tr('editor.description')}
             value={content}
             onChangeText={setContent}
-            placeholder="Add context and details to get the conversation started..."
+            placeholder={tr('discussion.descriptionPlaceholder')}
             multiline
             height={190}
             maxLength={4000}
             counter
-            hint="Be respectful and keep the discussion constructive."
+            hint={tr('discussion.respectHint')}
           />
 
           {error ? <Banner>{error}</Banner> : null}
           <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 18, marginTop: 2 }}>
-            Your discussion will be visible to everyone in the ClubPost community.
+            {tr('discussion.communityVisible')}
           </Text>
         </ScrollView>
       )}

@@ -1,4 +1,5 @@
 import { useTheme } from '../../lib/theme-context';
+import { useLanguage } from '../../lib/language-context';
 import { Pressable, TextInput, View } from 'react-native';
 import Icon from './Icon';
 import { radii } from '../../lib/theme';
@@ -6,7 +7,7 @@ import { radii } from '../../lib/theme';
 export default function SearchInput({
   value,
   onChangeText,
-  placeholder = 'Search…',
+  placeholder,
   autoFocus,
   flat = false,
 }: {
@@ -17,6 +18,7 @@ export default function SearchInput({
   flat?: boolean; // no shadow (used inside modals)
 }) {
   const { colors, shadows } = useTheme();
+  const { t: tr } = useLanguage();
   return (
     <View
       style={[
@@ -36,14 +38,14 @@ export default function SearchInput({
       <TextInput
         value={value}
         onChangeText={onChangeText}
-        placeholder={placeholder}
+        placeholder={placeholder ?? tr('common.search')}
         placeholderTextColor={colors.mutedLight}
         autoFocus={autoFocus}
         autoCorrect={false}
         style={{ flex: 1, paddingVertical: 12, paddingHorizontal: 10, fontSize: 15, color: colors.text }}
       />
       {value.length > 0 && (
-        <Pressable onPress={() => onChangeText('')} hitSlop={10} accessibilityLabel="Clear search">
+        <Pressable onPress={() => onChangeText('')} hitSlop={10} accessibilityLabel={tr('common.clearSearch')}>
           <Icon name="x" size={17} color={colors.mutedLight} />
         </Pressable>
       )}

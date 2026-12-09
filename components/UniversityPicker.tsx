@@ -1,4 +1,5 @@
 import { useTheme } from '../lib/theme-context';
+import { useLanguage } from '../lib/language-context';
 import { useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import Avatar from './Avatar';
@@ -76,6 +77,7 @@ export default function UniversityPicker({
   loading?: boolean;
 }) {
   const { colors } = useTheme();
+  const { t: tr } = useLanguage();
   const [query, setQuery] = useState('');
 
   useEffect(() => {
@@ -88,9 +90,9 @@ export default function UniversityPicker({
   }, [universities, query]);
 
   return (
-    <BottomSheet visible={visible} onClose={onClose} title="Choose your university">
+    <BottomSheet visible={visible} onClose={onClose} title={tr('university.choose')}>
       <View style={{ paddingHorizontal: 16, paddingBottom: 10 }}>
-        <SearchInput value={query} onChangeText={setQuery} placeholder="Search university…" flat />
+        <SearchInput value={query} onChangeText={setQuery} placeholder={tr('university.search')} flat />
       </View>
 
       {loading ? (
@@ -107,7 +109,7 @@ export default function UniversityPicker({
           ListHeaderComponent={
             filtered.length > 0 ? (
               <Text style={{ fontSize: 12, fontWeight: '700', letterSpacing: 0.6, color: colors.mutedLight, marginBottom: 10, marginLeft: 4 }}>
-                {filtered.length} {filtered.length === 1 ? 'UNIVERSITY' : 'UNIVERSITIES'}
+                {filtered.length} {tr('clubs.universityLabel')}
               </Text>
             ) : undefined
           }
@@ -116,7 +118,7 @@ export default function UniversityPicker({
           )}
           ListEmptyComponent={
             <Text style={{ textAlign: 'center', color: colors.muted, paddingVertical: 28 }}>
-              {universities.length === 0 ? 'No universities available yet.' : 'No university matches your search.'}
+              {universities.length === 0 ? tr('university.noneAvailable') : tr('university.noResults')}
             </Text>
           }
         />

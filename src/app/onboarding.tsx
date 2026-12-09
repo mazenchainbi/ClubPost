@@ -1,4 +1,5 @@
 import { useTheme } from '../../lib/theme-context';
+import { useLanguage } from '../../lib/language-context';
 import { useState } from 'react';
 import { ActivityIndicator, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -77,6 +78,7 @@ function RoleOption({
 
 export default function OnboardingScreen() {
   const { type: t } = useTheme();
+  const { t: tr } = useLanguage();
   const router = useRouter();
   const { chooseRole } = useApp();
   const [saving, setSaving] = useState<Role | null>(null);
@@ -98,15 +100,15 @@ export default function OnboardingScreen() {
     <Screen>
       <View style={{ flex: 1, paddingTop: 48 }}>
         <FadeIn>
-          <Text style={t.title}>Welcome 👋</Text>
-          <Text style={[t.subtitle, { fontSize: 16, marginTop: 4, marginBottom: 32 }]}>How will you use the app?</Text>
+          <Text style={t.title}>{tr('onboarding.welcome')}</Text>
+          <Text style={[t.subtitle, { fontSize: 16, marginTop: 4, marginBottom: 32 }]}>{tr('onboarding.question')}</Text>
         </FadeIn>
 
         <FadeIn delay={90}>
           <RoleOption
             emoji="🎓"
-            title="I'm a student"
-            subtitle="Discover clubs, follow them and see their posts."
+            title={tr('onboarding.studentTitle')}
+            subtitle={tr('onboarding.studentHint')}
             busy={saving === 'user'}
             disabled={saving !== null}
             onPress={() => pick('user')}
@@ -115,8 +117,8 @@ export default function OnboardingScreen() {
         <FadeIn delay={170}>
           <RoleOption
             emoji="🏛️"
-            title="I represent a club"
-            subtitle="Register your club (we verify it) and post to your followers."
+            title={tr('onboarding.clubTitle')}
+            subtitle={tr('onboarding.clubHint')}
             busy={saving === 'club'}
             disabled={saving !== null}
             onPress={() => pick('club')}

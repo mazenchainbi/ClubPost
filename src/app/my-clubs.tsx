@@ -1,4 +1,5 @@
 import { useTheme } from '../../lib/theme-context';
+import { useLanguage } from '../../lib/language-context';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -17,6 +18,7 @@ import Banner from '../../components/ui/Banner';
 // Clubs I follow (plus my own club, if I represent one).
 export default function MyClubsScreen() {
   const { colors } = useTheme();
+  const { t: tr } = useLanguage();
   const router = useRouter();
   const supabase = useSupabase();
   const startChat = useStartChat();
@@ -63,12 +65,12 @@ export default function MyClubsScreen() {
       <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
         <IconButton
           icon="arrow-left"
-          label="Go back"
+          label={tr('common.back')}
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
           style={{ marginRight: 12, marginTop: 2 }}
         />
         <View style={{ flex: 1 }}>
-          <ScreenHeader title="My Clubs" subtitle="Clubs you follow" />
+          <ScreenHeader title={tr('myClubs.title')} subtitle={tr('myClubs.subtitle')} />
         </View>
       </View>
 
@@ -99,9 +101,9 @@ export default function MyClubsScreen() {
           ) : (
             <EmptyState
               icon="users"
-              title="No clubs yet"
-              message="Follow clubs to see them here."
-              actionLabel="Discover clubs"
+              title={tr('myClubs.emptyTitle')}
+              message={tr('myClubs.emptyHint')}
+              actionLabel={tr('common.discoverClubs')}
               onAction={() => router.navigate('/clubs')}
             />
           )

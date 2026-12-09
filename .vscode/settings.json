@@ -1,9 +1,5 @@
 {
-  "editor.codeActionsOnSave": {
-    "source.fixAll": "explicit",
-    "source.organizeImports": "explicit",
-    "source.sortMembers": "explicit"
-  },
-  "java.configuration.updateBuildConfiguration": "interactive",
-  "java.compile.nullAnalysis.mode": "automatic"
+  "java.gradle.buildServer.enabled": "off",
+  "gradle.autoDetect": "off",
+  "gradle.nestedProjects": false
 }

@@ -10,6 +10,7 @@ import {
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useTheme } from '../../lib/theme-context';
+import { useLanguage } from '../../lib/language-context';
 import { useSupabase } from '../../lib/supabase';
 import Screen from '../../components/ui/Screen';
 import TextField from '../../components/ui/TextField';
@@ -41,6 +42,7 @@ function normalizeProjectUrl(value: string): string | null {
 
 export default function AchievementEditorScreen() {
   const { colors, type: t } = useTheme();
+  const { t: tr } = useLanguage();
   const router = useRouter();
   const supabase = useSupabase();
   const { user } = useUser();
@@ -67,7 +69,7 @@ export default function AchievementEditorScreen() {
       .then(({ data, error }) => {
         if (!active) return;
         if (error) setErrorMessage(error.message);
-        else if (!data) setErrorMessage('This achievement was not found or you do not have permission to edit it.');
+        else if (!data) setErrorMessage(tr('achievementEditor.notFound'));
         else {
           const item = data as AchievementRow;
           setTitle(item.title);
@@ -78,32 +80,32 @@ export default function AchievementEditorScreen() {
       })
       .catch((error: unknown) => {
         if (!active) return;
-        setErrorMessage(error instanceof Error ? error.message : 'Could not load this achievement.');
+        setErrorMessage(error instanceof Error ? error.message : tr('achievementEditor.loadFailed'));
         setLoading(false);
       });
     return () => {
       active = false;
     };
-  }, [achievementId, supabase, user?.id]);
+  }, [achievementId, supabase, user?.id, tr]);
 
   const save = async () => {
     const cleanTitle = title.trim();
     const cleanDescription = description.trim();
     if (!user?.id) {
-      Alert.alert('Sign in required', 'Please sign in again before saving an achievement.');
+      Alert.alert(tr('achievementEditor.signInTitle'), tr('achievementEditor.signIn'));
       return;
     }
     if (cleanTitle.length < 2 || cleanTitle.length > 100) {
-      setErrorMessage('Title must contain between 2 and 100 characters.');
+      setErrorMessage(tr('achievementEditor.invalidTitle'));
       return;
     }
     if (cleanDescription.length > 1500) {
-      setErrorMessage('Description must be 1,500 characters or fewer.');
+      setErrorMessage(tr('achievementEditor.descriptionTooLong'));
       return;
     }
     const normalizedUrl = normalizeProjectUrl(projectUrl);
     if (projectUrl.trim() && !normalizedUrl) {
-      setErrorMessage('Enter a valid HTTPS link, such as https://github.com/you/project.');
+      setErrorMessage(tr('achievementEditor.invalidUrl'));
       return;
     }
 
@@ -127,7 +129,7 @@ export default function AchievementEditorScreen() {
           .select('id')
           .maybeSingle();
         if (error) throw error;
-        if (!data) throw new Error('The achievement could not be updated. Check the Supabase ownership policy.');
+        if (!data) throw new Error(tr('achievementEditor.updateOwnershipFailed'));
       } else {
         const { error } = await supabase.from('user_achievements').insert({
           owner_id: user.id,
@@ -137,7 +139,7 @@ export default function AchievementEditorScreen() {
       }
       router.back();
     } catch (error: unknown) {
-      setErrorMessage(error instanceof Error ? error.message : 'Could not save your achievement.');
+      setErrorMessage(error instanceof Error ? error.message : tr('achievementEditor.saveFailed'));
     } finally {
       setSaving(false);
     }
@@ -147,9 +149,9 @@ export default function AchievementEditorScreen() {
     <Screen padded>
       <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
         <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 18 }}>
-          <Button label="Back" icon="arrow-left" variant="light" size="sm" onPress={() => router.back()} />
+          <Button label={tr('common.back')} icon="arrow-left" variant="light" size="sm" onPress={() => router.back()} />
           <Text style={[t.heading, { flex: 1, textAlign: 'center', marginRight: 50 }]}>
-            {isEditing ? 'Edit achievement' : 'Add achievement'}
+            {isEditing ? tr('achievementEditor.editTitle') : tr('achievementEditor.addTitle')}
           </Text>
         </View>
 
@@ -157,38 +159,38 @@ export default function AchievementEditorScreen() {
           <View style={{ backgroundColor: colors.tint, borderWidth: 1, borderColor: colors.border, borderRadius: 18, padding: 15, marginBottom: 20, flexDirection: 'row', alignItems: 'center' }}>
             <Icon name="code" size={24} color={colors.primary} />
             <Text style={{ flex: 1, color: colors.text, fontSize: 13, lineHeight: 19, marginLeft: 11 }}>
-              Share something you’re proud of: an app, repository, design, research project, award, or personal milestone.
+              {tr('achievementEditor.intro')}
             </Text>
           </View>
 
           {loading ? (
             <View style={{ paddingVertical: 50, alignItems: 'center' }}>
-              <Text style={t.subtitle}>Loading achievement…</Text>
+              <Text style={t.subtitle}>{tr('achievementEditor.loading')}</Text>
             </View>
           ) : (
             <>
               <TextField
-                label="Title *"
+                label={tr('achievementEditor.titleLabel')}
                 value={title}
                 onChangeText={setTitle}
-                placeholder="e.g. Built a campus events app"
+                placeholder={tr('achievementEditor.titlePlaceholder')}
                 maxLength={100}
                 counter
                 returnKeyType="next"
               />
               <TextField
-                label="Description"
+                label={tr('achievementEditor.descriptionLabel')}
                 value={description}
                 onChangeText={setDescription}
-                placeholder="What did you create? What was your role? What are you proud of?"
+                placeholder={tr('achievementEditor.descriptionPlaceholder')}
                 multiline
                 height={142}
                 maxLength={1500}
                 counter
-                hint="Avoid sharing private information or credentials."
+                hint={tr('achievementEditor.descriptionHint')}
               />
               <TextField
-                label="Repository or project link"
+                label={tr('achievementEditor.linkLabel')}
                 value={projectUrl}
                 onChangeText={setProjectUrl}
                 placeholder="https://github.com/username/project"
@@ -196,7 +198,7 @@ export default function AchievementEditorScreen() {
                 autoCapitalize="none"
                 autoCorrect={false}
                 maxLength={2048}
-                hint="Optional. Use a public GitHub repository, portfolio, demo, or other HTTPS link."
+                hint={tr('achievementEditor.linkHint')}
               />
 
               {errorMessage ? (
@@ -206,7 +208,7 @@ export default function AchievementEditorScreen() {
               ) : null}
 
               <Button
-                label={isEditing ? 'Save changes' : 'Publish achievement'}
+                label={isEditing ? tr('achievementEditor.save') : tr('achievementEditor.publish')}
                 icon="check"
                 fullWidth
                 loading={saving}
@@ -214,7 +216,7 @@ export default function AchievementEditorScreen() {
                 onPress={save}
               />
               <Text style={{ color: colors.muted, fontSize: 11, lineHeight: 16, textAlign: 'center', marginTop: 12 }}>
-                Achievements are visible to signed-in ClubPost members. You can edit or delete them later.
+                {tr('achievementEditor.visibilityHint')}
               </Text>
             </>
           )}

@@ -1,4 +1,5 @@
 import { useTheme } from '../lib/theme-context';
+import { useLanguage } from '../lib/language-context';
 import { useEffect, useRef } from 'react';
 import { Alert, Animated, Pressable, Share, Text, View } from 'react-native';
 import Avatar from './Avatar';
@@ -21,6 +22,7 @@ function LikeButton({
   onPress: () => void;
 }) {
   const { colors } = useTheme();
+  const { t: tr } = useLanguage();
   const scale = useRef(new Animated.Value(1)).current;
 
   useEffect(() => {
@@ -38,7 +40,7 @@ function LikeButton({
       disabled={disabled}
       hitSlop={8}
       accessibilityRole="button"
-      accessibilityLabel={liked ? `Unlike post, ${count} likes` : `Like post, ${count} likes`}
+      accessibilityLabel={liked ? `${tr('post.unlike')} · ${tr('post.likeCount', { count })}` : `${tr('post.like')} · ${tr('post.likeCount', { count })}`}
       accessibilityState={{ selected: liked, disabled }}
       style={({ pressed }) => ({
         flexDirection: 'row',
@@ -60,7 +62,7 @@ function LikeButton({
         {count}
       </Text>
       <Text style={{ marginLeft: 4, fontWeight: '600', fontSize: 12, color: liked ? colors.like : colors.muted }}>
-        {count === 1 ? 'like' : 'likes'}
+        {count === 1 ? tr('post.like') : tr('post.likes')}
       </Text>
     </Pressable>
   );
@@ -84,6 +86,7 @@ export default function PostCard({
   onDeletePost?: (postId: number) => Promise<boolean> | boolean;
 }) {
   const { colors } = useTheme();
+  const { t: tr, language } = useLanguage();
   const share = () => {
     const clubName = item.club?.name ?? 'ClubPost';
     Share.share({ message: item.content ? `${clubName}: ${item.content}` : `New post from ${clubName} on ClubPost` }).catch(
@@ -94,23 +97,23 @@ export default function PostCard({
   const isOwner = Boolean(currentUserId && item.author_id === currentUserId);
   const showPostActions = () => {
     const options = [
-      { text: 'Cancel', style: 'cancel' as const },
-      ...(onEditPost ? [{ text: 'Edit post', onPress: () => onEditPost(item.id) }] : []),
+      { text: tr('common.cancel'), style: 'cancel' as const },
+      ...(onEditPost ? [{ text: tr('common.edit'), onPress: () => onEditPost(item.id) }] : []),
       ...(onDeletePost
         ? [
             {
-              text: 'Delete post',
+              text: tr('common.delete'),
               style: 'destructive' as const,
               onPress: () =>
-                Alert.alert('Delete post?', 'This post will be permanently removed.', [
-                  { text: 'Cancel', style: 'cancel' },
-                  { text: 'Delete', style: 'destructive', onPress: () => void onDeletePost(item.id) },
+                Alert.alert(tr('post.deleteTitle'), tr('post.deleteConfirm'), [
+                  { text: tr('common.cancel'), style: 'cancel' },
+                  { text: tr('common.delete'), style: 'destructive', onPress: () => void onDeletePost(item.id) },
                 ]),
             },
           ]
         : []),
     ];
-    Alert.alert('Post options', undefined, options);
+    Alert.alert(tr('post.optionsTitle'), undefined, options);
   };
 
   const AVATAR = 40;
@@ -125,7 +128,7 @@ export default function PostCard({
           {item.club?.name ?? 'Club'}
         </Text>
         <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 16, marginTop: 1, includeFontPadding: false }}>
-          {timeAgo(item.created_at, true)}
+          {timeAgo(item.created_at, true, language)}
         </Text>
       </View>
     </View>
@@ -147,7 +150,7 @@ export default function PostCard({
               onPress={showPostActions}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel="Post options"
+              accessibilityLabel={tr('post.options')}
               style={({ pressed }) => ({
                 width: 36,
                 height: 36,
@@ -182,7 +185,7 @@ export default function PostCard({
             onPress={share}
             hitSlop={8}
             accessibilityRole="button"
-            accessibilityLabel="Share post"
+            accessibilityLabel={tr('post.share')}
             style={({ pressed }) => ({
               flexDirection: 'row',
               alignItems: 'center',
@@ -208,9 +211,7 @@ export default function PostCard({
                 includeFontPadding: false,
                 textAlignVertical: 'center',
               }}
-            >
-              Share
-            </Text>
+            >{tr('post.share')}</Text>
           </Pressable>
         </View>
       </Card>

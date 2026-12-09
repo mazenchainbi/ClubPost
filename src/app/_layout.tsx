@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import '../../global.css';
 import { AppProvider } from '../../lib/app-context';
 import { ThemeProvider, useTheme } from '../../lib/theme-context';
+import { LanguageProvider, useLanguage } from '../../lib/language-context';
 
 
 const publishableKey = process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY!;
@@ -16,6 +17,7 @@ if (!publishableKey) {
 
 function RootNavigator() {
   const { resolvedMode, colors } = useTheme();
+  const { t: tr } = useLanguage();
 
   return (
     <>
@@ -47,7 +49,7 @@ function RootNavigator() {
           name="account"
           options={{
             headerShown: true,
-            title: 'Account',
+            title: tr('common.account'),
             headerBackTitle: '',
             headerTintColor: colors.primary,
             headerShadowVisible: false,
@@ -62,11 +64,13 @@ function RootNavigator() {
 export default function RootLayout() {
   return (
     <ClerkProvider publishableKey={publishableKey} tokenCache={tokenCache}>
-      <ThemeProvider>
-        <AppProvider>
-          <RootNavigator />
-        </AppProvider>
-      </ThemeProvider>
+      <LanguageProvider>
+        <ThemeProvider>
+          <AppProvider>
+            <RootNavigator />
+          </AppProvider>
+        </ThemeProvider>
+      </LanguageProvider>
     </ClerkProvider>
   );
 }

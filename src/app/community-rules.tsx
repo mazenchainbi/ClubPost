@@ -1,52 +1,54 @@
 import PolicyPage from '../../components/PolicyPage';
+import { useLanguage } from '../../lib/language-context';
 
 export default function CommunityRulesScreen() {
+  const { t: tr } = useLanguage();
   return (
     <PolicyPage
-      title="Community Rules"
-      subtitle="Help make ClubPost a welcoming place to learn, build, and connect."
+      title={tr('policy.rulesTitle')}
+      subtitle={tr('policy.rulesSubtitle')}
       icon="book-open"
       sections={[
         {
-          heading: '1. Respect everyone',
+          heading: tr('policy.rules1Heading'),
           paragraphs: [
-            'Treat students, club representatives, and other members with respect. Do not harass, threaten, bully, demean, or target people based on who they are or what they believe.',
+            tr('policy.rules1'),
           ],
         },
         {
-          heading: '2. Protect privacy',
+          heading: tr('policy.rules2Heading'),
           paragraphs: [
-            'Do not publish another person’s private information, private conversations, contact details, documents, or photos without their permission. Never post passwords, access tokens, or sensitive account information.',
+            tr('policy.rules2'),
           ],
         },
         {
-          heading: '3. Be authentic',
+          heading: tr('policy.rules3Heading'),
           paragraphs: [
-            'Do not impersonate another person, student, club, or institution. Keep club information and achievement descriptions honest. Do not claim work that belongs to someone else.',
+            tr('policy.rules3'),
           ],
         },
         {
-          heading: '4. Keep content useful and safe',
+          heading: tr('policy.rules4Heading'),
           paragraphs: [
-            'Avoid spam, scams, repetitive promotion, phishing, malicious links, and content unrelated to the community. Share project links only when you have permission to share them and they lead to the work described.',
+            tr('policy.rules4'),
           ],
         },
         {
-          heading: '5. Discuss ideas, not people',
+          heading: tr('policy.rules5Heading'),
           paragraphs: [
-            'Disagree constructively. Do not manipulate votes, flood discussions, or use comments to intimidate others. Criticism should address ideas or work, not attack the person.',
+            tr('policy.rules5'),
           ],
         },
         {
-          heading: '6. Respect clubs and campus spaces',
+          heading: tr('policy.rules6Heading'),
           paragraphs: [
-            'Be accurate when posting on behalf of a club. Do not advertise an event as official unless you are authorized to do so. Follow the relevant university and event rules when participating in activities arranged through ClubPost.',
+            tr('policy.rules6'),
           ],
         },
         {
-          heading: '7. Report concerns',
+          heading: tr('policy.rules7Heading'),
           paragraphs: [
-            'If you encounter harmful, misleading, or privacy-invasive content, contact the ClubPost team through the support option in Profile. Include enough context to help the team locate the content, but do not repost the harmful material elsewhere.',
+            tr('policy.rules7'),
           ],
         },
       ]}

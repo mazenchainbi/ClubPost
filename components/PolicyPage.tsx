@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useTheme } from '../lib/theme-context';
+import { useLanguage } from '../lib/language-context';
 import Screen from './ui/Screen';
 import Icon from './ui/Icon';
 import type { IconName } from './ui/Icon';
@@ -22,12 +23,13 @@ export default function PolicyPage({
   footer?: ReactNode;
 }) {
   const { colors, type: t } = useTheme();
+  const { t: tr } = useLanguage();
   const router = useRouter();
 
   return (
     <Screen padded>
       <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 18 }}>
-        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel="Go back" style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
+        <Pressable onPress={() => router.back()} hitSlop={10} accessibilityRole="button" accessibilityLabel={tr('common.back')} style={{ width: 38, height: 38, borderRadius: 12, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center', marginRight: 12 }}>
           <Icon name="arrow-left" size={20} color={colors.navy} />
         </Pressable>
         <View style={{ flex: 1 }}>

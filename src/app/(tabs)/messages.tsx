@@ -1,4 +1,5 @@
 import { useTheme } from '../../../lib/theme-context';
+import { useLanguage } from '../../../lib/language-context';
 import { useCallback, useRef, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -29,6 +30,7 @@ const ConversationSeparator = () => <View style={{ height: 14 }} />;
 
 export default function MessagesScreen() {
   const { colors, shadows } = useTheme();
+  const { t: tr, language } = useLanguage();
   const router = useRouter();
   const supabase = useSupabase();
   const { user } = useUser();
@@ -147,8 +149,8 @@ export default function MessagesScreen() {
     <Screen padded={false}>
       <View style={{ paddingHorizontal: 20 }}>
         <ScreenHeader
-          title="Messages"
-          subtitle={ownedApprovedClubId ? 'Chats with students and clubs' : 'Your conversations with clubs'}
+          title={tr('nav.messages')}
+          subtitle={ownedApprovedClubId ? tr('messages.subtitleClub') : tr('messages.subtitleStudent')}
         />
         {errorMsg && <Banner>{errorMsg}</Banner>}
       </View>
@@ -168,7 +170,7 @@ export default function MessagesScreen() {
         ItemSeparatorComponent={ConversationSeparator}
         renderItem={({ item }) => {
           const viewingAsClubOwner = !!userId && item.club?.owner_id === userId && item.student_id !== userId;
-          const title = viewingAsClubOwner ? item.student_name : (item.club?.name ?? 'Club');
+          const title = viewingAsClubOwner ? item.student_name : (item.club?.name ?? tr('messages.clubFallback'));
           const avatarUrl = viewingAsClubOwner ? null : (item.club?.avatar_url ?? null);
           const hasMessage = !!item.last_message_text;
 
@@ -196,7 +198,7 @@ export default function MessagesScreen() {
                       {title}
                     </Text>
                     <Text style={{ color: colors.mutedLight, fontSize: 12, marginLeft: 10 }}>
-                      {timeAgo(item.last_message_at, true)}
+                      {timeAgo(item.last_message_at, true, language)}
                     </Text>
                   </View>
                   <Text
@@ -208,7 +210,7 @@ export default function MessagesScreen() {
                     }}
                     numberOfLines={1}
                   >
-                    {item.last_message_text ?? 'Start the conversation…'}
+                    {item.last_message_text ?? tr('messages.startHint')}
                   </Text>
                 </View>
               </View>
@@ -221,13 +223,13 @@ export default function MessagesScreen() {
           ) : (
             <EmptyState
               icon="message"
-              title="No messages yet"
+              title={tr('messages.noMessages')}
               message={
                 ownedApprovedClubId
-                  ? 'When students message your club, their chats will show up here.'
-                  : 'Open a club and tap "Message" to start a chat.'
+                  ? tr('messages.noMessagesClub')
+                  : tr('messages.noMessagesStudent')
               }
-              actionLabel={ownedApprovedClubId ? undefined : 'Find a club'}
+              actionLabel={ownedApprovedClubId ? undefined : tr('home.discoverClubs')}
               onAction={ownedApprovedClubId ? undefined : () => router.navigate('/clubs')}
             />
           )
@@ -236,7 +238,7 @@ export default function MessagesScreen() {
 
       {!ownedApprovedClubId && (
         <View style={[{ position: 'absolute', right: 20, bottom: 20, borderRadius: 28 }, shadows.floating]}>
-          <IconButton icon="edit" label="Start a new conversation" size={56} variant="primary" onPress={() => router.navigate('/clubs')} />
+          <IconButton icon="edit" label={tr('messages.startConversation')} size={56} variant="primary" onPress={() => router.navigate('/clubs')} />
         </View>
       )}
     </Screen>

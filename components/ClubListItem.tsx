@@ -1,4 +1,5 @@
 import { useTheme } from '../lib/theme-context';
+import { useLanguage } from '../lib/language-context';
 import { Text, View } from 'react-native';
 import Avatar from './Avatar';
 import Card from './ui/Card';
@@ -27,6 +28,7 @@ export default function ClubListItem({
   onMessage?: () => void;
 }) {
   const { colors } = useTheme();
+  const { t: tr } = useLanguage();
   return (
     <Card onPress={onPress} padding={14} style={{ marginBottom: 14 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center' }}>
@@ -42,18 +44,18 @@ export default function ClubListItem({
           )}
           {typeof followers === 'number' && (
             <Text style={{ color: colors.mutedLight, fontSize: 12, marginTop: 4 }}>
-              {followers} {followers === 1 ? 'follower' : 'followers'}
+              {followers} {tr('club.followers')}
             </Text>
           )}
         </View>
         {isOwn ? (
           <View style={{ backgroundColor: colors.tint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6 }}>
-            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>Your club</Text>
+            <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>{tr('profile.yourClub')}</Text>
           </View>
         ) : (
           <View style={{ alignItems: 'center' }}>
             <Button
-              label={isFollowing ? 'Following' : 'Follow'}
+              label={isFollowing ? tr('club.following') : tr('club.follow')}
               size="sm"
               variant={isFollowing ? 'secondary' : 'primary'}
               onPress={onToggleFollow}
@@ -62,7 +64,7 @@ export default function ClubListItem({
             {onMessage && (
               <IconButton
                 icon="message"
-                label={`Message ${club.name}`}
+                label={`${tr('club.message')} ${club.name}`}
                 size={34}
                 variant="soft"
                 onPress={onMessage}

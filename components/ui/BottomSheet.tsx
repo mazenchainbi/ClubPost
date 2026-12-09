@@ -1,4 +1,5 @@
 import { useTheme } from '../../lib/theme-context';
+import { useLanguage } from '../../lib/language-context';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated,
@@ -33,6 +34,7 @@ export default function BottomSheet({
   children: ReactNode;
 }) {
   const { colors } = useTheme();
+  const { t: tr } = useLanguage();
   const { height: winH } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const progress = useRef(new Animated.Value(0)).current;
@@ -71,7 +73,7 @@ export default function BottomSheet({
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
       >
         <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: colors.overlay, opacity: progress }]}>
-          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel="Close" />
+          <Pressable style={StyleSheet.absoluteFill} onPress={onClose} accessibilityLabel={tr('common.close')} />
         </Animated.View>
 
         <Animated.View
@@ -98,7 +100,7 @@ export default function BottomSheet({
               onPress={onClose}
               hitSlop={10}
               accessibilityRole="button"
-              accessibilityLabel="Close"
+              accessibilityLabel={tr('common.close')}
               style={{ width: 32, height: 32, borderRadius: 16, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' }}
             >
               <Icon name="x" size={16} color={colors.navy} />

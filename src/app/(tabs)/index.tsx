@@ -1,4 +1,5 @@
 import { useTheme } from '../../../lib/theme-context';
+import { useLanguage } from '../../../lib/language-context';
 import { useCallback, useState } from 'react';
 import { ActivityIndicator, FlatList, ScrollView, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
@@ -31,11 +32,12 @@ type ClubChip = { id: number; name: string; avatar_url: string | null };
 
 function PromoBanner({ onBrowse }: { onBrowse: () => void }) {
   const { colors } = useTheme();
+  const { t: tr } = useLanguage();
   return (
     <PressableScale
       onPress={onBrowse}
       accessibilityRole="button"
-      accessibilityLabel="Browse clubs"
+      accessibilityLabel={tr('home.browseClubs')}
       accessibilityHint="Opens the clubs directory"
       scaleTo={0.985}
       style={{ width: '100%', borderRadius: 22, overflow: 'hidden' }}
@@ -52,7 +54,7 @@ function PromoBanner({ onBrowse }: { onBrowse: () => void }) {
         ) : null}
         <View style={{ flex: 1, justifyContent: 'flex-end', alignItems: 'flex-start', padding: 16 }}>
           <Text style={{ color: '#fff', fontSize: 20, fontWeight: '800', lineHeight: 25, marginBottom: 10 }}>
-            Explore. Join. Be Part{'\n'}of Our Community.
+            {tr('home.promoFirst')}{'\n'}{tr('home.promoSecond')}
           </Text>
           <View
             style={{
@@ -64,7 +66,7 @@ function PromoBanner({ onBrowse }: { onBrowse: () => void }) {
               paddingHorizontal: 14,
             }}
           >
-            <Text style={{ color: colors.primary, fontSize: 14, fontWeight: '800' }}>Browse Clubs</Text>
+            <Text style={{ color: colors.primary, fontSize: 14, fontWeight: '800' }}>{tr('home.browseClubs')}</Text>
             <Icon name="arrow-right" size={16} color={colors.primary} />
           </View>
         </View>
@@ -75,6 +77,7 @@ function PromoBanner({ onBrowse }: { onBrowse: () => void }) {
 
 export default function HomeScreen() {
   const { resolvedMode, colors, shadows, type: t } = useTheme();
+  const { t: tr, language } = useLanguage();
   const router = useRouter();
   const supabase = useSupabase();
   const { user } = useUser();
@@ -127,13 +130,13 @@ export default function HomeScreen() {
     <View style={{ paddingBottom: 4 }}>
       <View style={{ marginBottom: 18 }}>
         <Text style={t.title} numberOfLines={1}>
-          {firstName ? `Hello, ${firstName} 👋` : 'Hello 👋'}
+          {firstName ? tr('home.greeting', { name: firstName }) : tr('home.greetingFallback')}
         </Text>
-        <Text style={[t.subtitle, { marginTop: 2 }]}>Discover what's happening</Text>
+        <Text style={[t.subtitle, { marginTop: 2 }]}>{tr('home.discover')}</Text>
       </View>
 
       {myClub?.status === 'pending' && (
-        <Banner kind="notice">{`${myClub.name} is under review. You'll be able to post once it's approved.`}</Banner>
+        <Banner kind="notice">{tr('home.pendingReview')}</Banner>
       )}
       {(activeFeed === 'posts' ? errorMsg : discussionsError) ? (
         <Banner children={(activeFeed === 'posts' ? errorMsg : discussionsError) ?? ''} />
@@ -143,7 +146,7 @@ export default function HomeScreen() {
 
       {clubs.length > 0 && (
         <View style={{ marginTop: 26 }}>
-          <SectionHeader title="Your Clubs" actionLabel="See all" onAction={() => router.push('/my-clubs')} />
+          <SectionHeader title={tr('home.yourClubs')} actionLabel={tr('common.seeAll')} onAction={() => router.push('/my-clubs')} />
           <ScrollView
             horizontal
             showsHorizontalScrollIndicator={false}
@@ -204,8 +207,8 @@ export default function HomeScreen() {
       <View style={{ marginTop: 14, marginBottom: 8 }}>
         <UnderlineTabs
           tabs={[
-            { key: 'posts', label: 'Posts' },
-            { key: 'discussions', label: 'Discussions' },
+            { key: 'posts', label: tr('home.posts') },
+            { key: 'discussions', label: tr('home.discussions') },
           ]}
           value={activeFeed}
           onChange={setActiveFeed}
@@ -220,7 +223,7 @@ export default function HomeScreen() {
         data={activeFeed === 'posts' ? posts : discussions}
         // FlatList is a PureComponent; include the palette so visible cells and
         // the header refresh immediately when Light/Dark/System changes.
-        extraData={`${activeFeed}:${resolvedMode}`}
+        extraData={`${activeFeed}:${resolvedMode}:${language}`}
         keyExtractor={(item) => item.id.toString()}
         showsVerticalScrollIndicator={false}
         initialNumToRender={4}
@@ -258,19 +261,19 @@ export default function HomeScreen() {
             ids.length === 0 ? (
               <EmptyState
                 icon="users"
-                title="Nothing here yet"
-                message="Follow some clubs to see their posts here."
-                actionLabel="Discover clubs"
+                title={tr('home.nothingHere')}
+                message={tr('home.followSomeClubs')}
+                actionLabel={tr('home.discoverClubs')}
                 onAction={browseClubs}
               />
             ) : (
-              <EmptyState icon="message" message="No posts yet from the clubs you follow." />
+              <EmptyState icon="message" message={tr('home.noFollowedPosts')} />
             )
           ) : (
             <EmptyState
               icon="message"
-              title="Start a conversation"
-              message="No discussions yet. Be the first to bring up a topic."
+              title={tr('home.startConversation')}
+              message={tr('home.firstDiscussion')}
             />
           )
         }
@@ -281,7 +284,7 @@ export default function HomeScreen() {
           <PressableScale
             onPress={() => router.push(activeFeed === 'posts' ? '/create-post' : '/create-discussion')}
             accessibilityRole="button"
-            accessibilityLabel={activeFeed === 'posts' ? 'Create a new post' : 'Create a discussion'}
+            accessibilityLabel={activeFeed === 'posts' ? tr('home.createPost') : tr('home.startDiscussion')}
             scaleTo={0.94}
             style={[{ backgroundColor: colors.primary, borderRadius: 999 }, shadows.floating]}
             contentStyle={({ pressed }) => ({
@@ -295,7 +298,7 @@ export default function HomeScreen() {
           >
             <Icon name="plus" size={18} color={colors.onPrimary} strokeWidth={2.6} />
             <Text style={{ color: colors.onPrimary, fontWeight: '700', fontSize: 15, marginLeft: 8 }}>
-              {activeFeed === 'posts' ? 'New post' : 'New discussion'}
+              {activeFeed === 'posts' ? tr('home.newPost') : tr('home.newDiscussion')}
             </Text>
           </PressableScale>
         </View>

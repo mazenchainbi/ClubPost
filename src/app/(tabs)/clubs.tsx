@@ -1,4 +1,5 @@
 import { useTheme } from '../../../lib/theme-context';
+import { useLanguage } from '../../../lib/language-context';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { ActivityIndicator, FlatList, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
@@ -22,6 +23,7 @@ type Club = { id: number; name: string; description: string | null; avatar_url: 
 
 export default function ClubsScreen() {
   const { colors, shadows } = useTheme();
+  const { t: tr } = useLanguage();
   const supabase = useSupabase();
   const router = useRouter();
   const startChat = useStartChat();
@@ -107,21 +109,21 @@ export default function ClubsScreen() {
   };
 
   const selectorLabel = unisError
-    ? 'Could not load universities – tap to retry'
+    ? tr('clubs.loadError')
     : selectedUni
       ? selectedUni.name
-      : 'Select a university';
+      : tr('clubs.selectUniversity');
 
   return (
     <Screen>
-      <ScreenHeader title="Discover Clubs" subtitle="Pick a university to see its clubs" />
+      <ScreenHeader title={tr('clubs.title')} subtitle={tr('clubs.subtitle')} />
 
       {/* ---------- University selector ---------- */}
       <PressableScale
         onPress={openPicker}
         disabled={loadingUnis}
         accessibilityRole="button"
-        accessibilityLabel="Select a university"
+        accessibilityLabel={tr('clubs.selectUniversity')}
         scaleTo={0.985}
         style={[
           {
@@ -146,7 +148,7 @@ export default function ClubsScreen() {
         {loadingUnis ? (
           <>
             <ActivityIndicator color={colors.primary} style={{ marginRight: 12 }} />
-            <Text style={{ flex: 1, fontSize: 16, color: colors.muted }}>Loading universities…</Text>
+            <Text style={{ flex: 1, fontSize: 16, color: colors.muted }}>{tr('clubs.loadingUniversities')}</Text>
           </>
         ) : (
           <>
@@ -165,9 +167,7 @@ export default function ClubsScreen() {
             <View style={{ flex: 1, marginLeft: 12, height: 44, justifyContent: 'center' }}>
               <Text
                 style={{ fontSize: 11, lineHeight: 14, fontWeight: '700', letterSpacing: 0.8, color: colors.mutedLight, includeFontPadding: false }}
-              >
-                UNIVERSITY
-              </Text>
+              >{tr('clubs.universityLabel')}</Text>
               <Text
                 style={{
                   marginTop: 2,
@@ -207,16 +207,16 @@ export default function ClubsScreen() {
         <View style={{ flex: 1, justifyContent: 'center', marginBottom: 60 }}>
           <EmptyState
             icon="university"
-            title="Pick a university"
-            message="Select a university to discover its clubs."
-            actionLabel="Choose university"
+            title={tr('clubs.pickUniversity')}
+            message={tr('clubs.pickUniversityHint')}
+            actionLabel={tr('clubs.chooseUniversity')}
             onAction={openPicker}
           />
         </View>
       ) : (
         <View style={{ flex: 1 }}>
           <View style={{ marginBottom: 14 }}>
-            <SearchInput value={clubSearch} onChangeText={setClubSearch} placeholder="Search clubs…" />
+            <SearchInput value={clubSearch} onChangeText={setClubSearch} placeholder={tr('clubs.search')} />
           </View>
 
           <FlatList
@@ -245,7 +245,7 @@ export default function ClubsScreen() {
               ) : !clubsError ? (
                 <EmptyState
                   icon="search"
-                  message={clubSearch ? 'No club matches your search.' : 'No clubs found for this university yet.'}
+                  message={clubSearch ? tr('clubs.noSearchMatch') : tr('clubs.noneForUniversity')}
                 />
               ) : undefined
             }

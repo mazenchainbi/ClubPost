@@ -1,4 +1,5 @@
 import { useTheme } from '../../../lib/theme-context';
+import { useLanguage } from '../../../lib/language-context';
 import { useCallback, useEffect, useState } from 'react';
 import { ActivityIndicator, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -37,6 +38,7 @@ const LOGO_SIZE = 84;
 
 export default function ClubDetailsScreen() {
   const { colors, shadows, type: t } = useTheme();
+  const { t: tr } = useLanguage();
   const router = useRouter();
   const insets = useSafeAreaInsets();
   const supabase = useSupabase();
@@ -107,7 +109,7 @@ export default function ClubDetailsScreen() {
     <>
       <IconButton
         icon="arrow-left"
-        label="Go back"
+        label={tr('common.back')}
         size={46}
         variant="white"
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
@@ -124,7 +126,7 @@ export default function ClubDetailsScreen() {
       {club && (
         <IconButton
           icon="share"
-          label="Share club"
+          label={tr('club.share')}
           size={46}
           variant="primary"
           onPress={shareClub}
@@ -153,7 +155,7 @@ export default function ClubDetailsScreen() {
           {loading ? (
             <ActivityIndicator size="large" color={colors.primary} style={{ marginTop: 40 }} />
           ) : (
-            <Banner>{errorMsg ?? 'Club not found.'}</Banner>
+            <Banner>{errorMsg ?? tr('club.notFound')}</Banner>
           )}
         </View>
       </View>
@@ -162,9 +164,9 @@ export default function ClubDetailsScreen() {
 
   const followers = followerCounts ? followerCounts[club.id] ?? 0 : null;
   const stats: Stat[] = [];
-  if (followers !== null) stats.push({ value: followers, label: followers === 1 ? 'Follower' : 'Followers' });
+  if (followers !== null) stats.push({ value: followers, label: followers === 1 ? tr('club.follower') : tr('club.followers') });
   if (!postsState.loading) {
-    stats.push({ value: postsState.posts.length >= 50 ? '50+' : postsState.posts.length, label: 'Posts' });
+    stats.push({ value: postsState.posts.length >= 50 ? '50+' : postsState.posts.length, label: tr('club.posts') });
   }
 
   return (
@@ -205,7 +207,7 @@ export default function ClubDetailsScreen() {
               </View>
               {!isOwn && (
                 <Button
-                  label={isFollowing ? 'Following' : 'Follow'}
+                  label={isFollowing ? tr('club.following') : tr('club.follow')}
                   variant={isFollowing ? 'secondary' : 'primary'}
                   icon={isFollowing ? 'check' : undefined}
                   onPress={() => toggleFollow(club.id)}
@@ -216,7 +218,7 @@ export default function ClubDetailsScreen() {
             {isOwn && (
               <View style={{ alignSelf: 'flex-start', backgroundColor: colors.tint, borderRadius: 999, paddingHorizontal: 12, paddingVertical: 6, marginTop: 10 }}>
                 <Text style={{ color: colors.primary, fontWeight: '700', fontSize: 12 }}>
-                  Your club{club.status !== 'approved' ? ` · ${club.status}` : ''}
+                  {tr('profile.yourClub')}{club.status !== 'approved' ? ` · ${club.status}` : ''}
                 </Text>
               </View>
             )}
@@ -229,15 +231,15 @@ export default function ClubDetailsScreen() {
 
             {!isOwn && (
               <View style={{ marginTop: 14 }}>
-                <Button label="Message club" variant="soft" icon="message" fullWidth onPress={() => startChat(club.id, club.name)} />
+                <Button label={tr('club.messageClub')} variant="soft" icon="message" fullWidth onPress={() => startChat(club.id, club.name)} />
               </View>
             )}
 
             <View style={{ marginTop: 20 }}>
               <UnderlineTabs
                 tabs={[
-                  { key: 'about', label: 'About' },
-                  { key: 'posts', label: 'Posts' },
+                  { key: 'about', label: tr('club.about') },
+                  { key: 'posts', label: tr('club.posts') },
                 ]}
                 value={tab}
                 onChange={setTab}
@@ -247,9 +249,9 @@ export default function ClubDetailsScreen() {
             <View style={{ paddingTop: 18 }}>
               {tab === 'about' ? (
                 <View>
-                  <Text style={[t.heading, { marginBottom: 8 }]}>About This Club</Text>
+                  <Text style={[t.heading, { marginBottom: 8 }]}>{tr('club.aboutTitle')}</Text>
                   <Text style={[t.body, { color: club.description ? colors.text : colors.muted }]}>
-                    {club.description || 'This club has not added a description yet.'}
+                    {club.description || tr('club.noDescription') }
                   </Text>
                 </View>
               ) : (
@@ -258,7 +260,7 @@ export default function ClubDetailsScreen() {
                   {postsState.loading ? (
                     <ActivityIndicator color={colors.primary} style={{ marginTop: 20 }} />
                   ) : postsState.posts.length === 0 ? (
-                    <EmptyState icon="message" message="This club hasn't posted anything yet." />
+                    <EmptyState icon="message" message={tr('club.noPosts')} />
                   ) : (
                     postsState.posts.map((p) => (
                       <PostCard
