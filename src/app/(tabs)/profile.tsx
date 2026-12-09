@@ -272,6 +272,15 @@ export default function ProfileScreen() {
 
           <View style={{ marginTop: 22 }}>
             <MenuRow icon="users" label="My Clubs" onPress={() => router.push('/my-clubs')} />
+            <MenuRow
+              icon="user"
+              label="View public profile"
+              onPress={() => {
+                if (user?.id) {
+                  router.push({ pathname: '/member/[id]', params: { id: user.id, name, avatarUrl: user.imageUrl ?? '' } });
+                }
+              }}
+            />
             <MenuRow icon="settings" label="Settings" onPress={() => router.push('/account')} />
             {!!SUPPORT_EMAIL && (
               <MenuRow
@@ -280,6 +289,8 @@ export default function ProfileScreen() {
                 onPress={() => Linking.openURL(`mailto:${SUPPORT_EMAIL}`).catch(() => Alert.alert('Error', 'Could not open your mail app.'))}
               />
             )}
+            <MenuRow icon="shield" label="Privacy & Confidentiality" onPress={() => router.push('/privacy')} />
+            <MenuRow icon="book-open" label="Community Rules" onPress={() => router.push('/community-rules')} />
             <View style={{ height: 6 }} />
             <MenuRow icon="log-out" label="Log Out" danger onPress={confirmLogout} />
           </View>

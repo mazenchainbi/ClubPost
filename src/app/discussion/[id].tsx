@@ -279,11 +279,19 @@ export default function DiscussionDetailScreen() {
               <>
                 <Card padding={17} style={{ marginBottom: 22 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
-                    <Avatar url={discussion.author_avatar_url} name={discussion.author_name || 'Student'} size={40} kind="user" />
-                    <View style={{ flex: 1, marginLeft: 10 }}>
-                      <Text style={{ color: colors.navy, fontSize: 14, fontWeight: '700' }}>{discussion.author_name || 'Student'}</Text>
-                      <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{timeAgo(discussion.created_at, true)}</Text>
-                    </View>
+                    <Pressable
+                      onPress={() => router.push({ pathname: '/member/[id]', params: { id: discussion.author_id, name: discussion.author_name || 'Student', avatarUrl: discussion.author_avatar_url || '' } })}
+                      disabled={!discussion.author_id}
+                      accessibilityRole="button"
+                      accessibilityLabel={`View ${discussion.author_name || 'member'} profile`}
+                      style={{ flexDirection: 'row', alignItems: 'center', flex: 1, minWidth: 0 }}
+                    >
+                      <Avatar url={discussion.author_avatar_url} name={discussion.author_name || 'Student'} size={40} kind="user" />
+                      <View style={{ flex: 1, marginLeft: 10 }}>
+                        <Text style={{ color: colors.navy, fontSize: 14, fontWeight: '700' }}>{discussion.author_name || 'Student'}</Text>
+                        <Text style={{ color: colors.muted, fontSize: 12, marginTop: 2 }}>{timeAgo(discussion.created_at, true)}</Text>
+                      </View>
+                    </Pressable>
                     <View style={{ backgroundColor: colors.tint, paddingHorizontal: 10, paddingVertical: 6, borderRadius: 999 }}>
                       <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '700' }}>{discussion.topic}</Text>
                     </View>
@@ -315,12 +323,24 @@ export default function DiscussionDetailScreen() {
                 ) : (
                   comments.map((comment) => (
                     <View key={comment.id} style={{ flexDirection: 'row', marginBottom: 18 }}>
-                      <Avatar url={comment.author_avatar_url} name={comment.author_name || 'Student'} size={34} kind="user" />
+                      <Pressable
+                        onPress={() => router.push({ pathname: '/member/[id]', params: { id: comment.author_id, name: comment.author_name || 'Student', avatarUrl: comment.author_avatar_url || '' } })}
+                        disabled={!comment.author_id}
+                        accessibilityRole="button"
+                        accessibilityLabel={`View ${comment.author_name || 'member'} profile`}
+                      >
+                        <Avatar url={comment.author_avatar_url} name={comment.author_name || 'Student'} size={34} kind="user" />
+                      </Pressable>
                       <View style={{ flex: 1, marginLeft: 10 }}>
-                        <View style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}>
+                        <Pressable
+                          onPress={() => router.push({ pathname: '/member/[id]', params: { id: comment.author_id, name: comment.author_name || 'Student', avatarUrl: comment.author_avatar_url || '' } })}
+                          disabled={!comment.author_id}
+                          accessibilityRole="button"
+                          style={{ flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap' }}
+                        >
                           <Text style={{ color: colors.navy, fontSize: 13, fontWeight: '700' }}>{comment.author_name || 'Student'}</Text>
                           <Text style={{ color: colors.muted, fontSize: 11, marginLeft: 8 }}>{timeAgo(comment.created_at, true)}</Text>
-                        </View>
+                        </Pressable>
                         <Text style={{ color: colors.text, fontSize: 14, lineHeight: 21, marginTop: 4 }}>{comment.content}</Text>
                       </View>
                     </View>

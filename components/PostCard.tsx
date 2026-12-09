@@ -186,9 +186,11 @@ export default function PostCard({
             style={({ pressed }) => ({
               flexDirection: 'row',
               alignItems: 'center',
-              minHeight: 38,
+              justifyContent: 'center',
+              height: 40,
+              minWidth: 104,
               borderRadius: 999,
-              paddingHorizontal: 12,
+              paddingHorizontal: 14,
               backgroundColor: pressed ? colors.tint : colors.surface,
               borderWidth: 1,
               borderColor: colors.border,
@@ -196,7 +198,19 @@ export default function PostCard({
             })}
           >
             <Icon name="share" size={17} color={colors.muted} />
-            <Text style={{ color: colors.muted, fontSize: 12, fontWeight: '700', marginLeft: 6 }}>Share</Text>
+            <Text
+              style={{
+                color: colors.muted,
+                fontSize: 12,
+                lineHeight: 18,
+                fontWeight: '700',
+                marginLeft: 7,
+                includeFontPadding: false,
+                textAlignVertical: 'center',
+              }}
+            >
+              Share
+            </Text>
           </Pressable>
         </View>
       </Card>

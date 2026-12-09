@@ -38,6 +38,10 @@ function RootNavigator() {
         <Stack.Screen name="chat/[conversationId]" />
         <Stack.Screen name="club/[id]" />
         <Stack.Screen name="discussion/[id]" />
+        <Stack.Screen name="achievement-editor" options={{ presentation: 'modal', animation: 'slide_from_bottom' }} />
+        <Stack.Screen name="member/[id]" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="privacy" options={{ animation: 'slide_from_right' }} />
+        <Stack.Screen name="community-rules" options={{ animation: 'slide_from_right' }} />
         <Stack.Screen name="my-clubs" />
         <Stack.Screen
           name="account"
