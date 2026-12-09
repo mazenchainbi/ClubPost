@@ -1,7 +1,7 @@
 import { useTheme } from '../../../lib/theme-context';
 import { useLanguage } from '../../../lib/language-context';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
+import { ActivityIndicator, I18nManager, RefreshControl, ScrollView, Share, Text, View } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../../lib/supabase';
@@ -105,43 +105,57 @@ export default function ClubDetailsScreen() {
     }).catch(() => {});
   };
 
+  // Keep the cover actions in one safe-area-aware row. Using the same button
+  // treatment for both actions avoids the old mismatched white/blue circles.
+  // The row also mirrors naturally for Arabic/RTL layouts.
+  const coverActionButtonStyle = {
+    borderWidth: 1,
+    borderColor: colors.border,
+    elevation: 7,
+    shadowOpacity: 0.14,
+    shadowRadius: 10,
+    shadowOffset: { width: 0, height: 4 },
+  };
+
   const topButtons = (
-    <>
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: 'absolute',
+        top: 0,
+        left: 0,
+        right: 0,
+        zIndex: 30,
+        elevation: 20,
+        paddingTop: Math.max(insets.top, 8) + 8,
+        paddingLeft: Math.max(insets.left, 16),
+        paddingRight: Math.max(insets.right, 16),
+        flexDirection: I18nManager.isRTL ? 'row-reverse' : 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+      }}
+    >
       <IconButton
-        icon="arrow-left"
+        icon={I18nManager.isRTL ? 'arrow-right' : 'arrow-left'}
         label={tr('common.back')}
-        size={46}
+        size={44}
         variant="white"
         onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
-        style={{
-          position: 'absolute',
-          top: insets.top + 10,
-          left: 18,
-          zIndex: 20,
-          elevation: 12,
-          borderWidth: 1,
-          borderColor: 'rgba(255,255,255,0.9)',
-        }}
+        style={coverActionButtonStyle}
       />
-      {club && (
+      {club ? (
         <IconButton
           icon="share"
           label={tr('club.share')}
-          size={46}
-          variant="primary"
+          size={44}
+          variant="white"
           onPress={shareClub}
-          style={{
-            position: 'absolute',
-            top: insets.top + 10,
-            right: 18,
-            zIndex: 20,
-            elevation: 12,
-            borderWidth: 1,
-            borderColor: 'rgba(255,255,255,0.55)',
-          }}
+          style={coverActionButtonStyle}
         />
+      ) : (
+        <View style={{ width: 44, height: 44 }} />
       )}
-    </>
+    </View>
   );
 
   // ----- loading / error states -----
