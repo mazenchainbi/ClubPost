@@ -7,7 +7,6 @@ import { useFocusEffect, useRouter } from 'expo-router';
 import { useAuth, useUser } from '@clerk/expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../../lib/supabase';
-import { stopBackgroundLocationSharing } from '../../../lib/live-location';
 import { useApp } from '../../../lib/app-context';
 import { SUPPORT_EMAIL } from '../../../lib/config';
 import { radii } from '../../../lib/theme';
@@ -116,7 +115,7 @@ export default function ProfileScreen() {
   const supabase = useSupabase();
   const { user } = useUser();
   const { signOut } = useAuth();
-  const { role, myClub, followedIds } = useApp();
+  const { role, username, myClub, followedIds } = useApp();
 
   const [likesGiven, setLikesGiven] = useState<number | null>(null);
   const userId = user?.id;
@@ -148,22 +147,7 @@ export default function ProfileScreen() {
         text: tr('profile.logout'),
         style: 'destructive',
         onPress: () => {
-          void (async () => {
-            try {
-              // A signed-out device must not keep a background location task running.
-              await stopBackgroundLocationSharing();
-            } catch (cleanupError) {
-              console.warn('[live-location] Could not stop background sharing on sign-out:', cleanupError);
-            }
-            try {
-              await signOut();
-            } catch (signOutError: unknown) {
-              Alert.alert(
-                tr('common.error'),
-                signOutError instanceof Error ? signOutError.message : tr('profile.logoutFailed'),
-              );
-            }
-          })();
+          signOut().catch((e: unknown) => Alert.alert(tr('common.error'), e instanceof Error ? e.message : tr('profile.logoutFailed')));
         },
       },
     ]);
@@ -377,6 +361,18 @@ export default function ProfileScreen() {
           )}
 
           <View style={{ marginTop: 22 }}>
+            {role === 'user' ? (
+              <MenuRow
+                icon="edit"
+                label={tr('profile.username')}
+                onPress={() => router.push('/username-setup')}
+                right={(
+                  <Text style={{ color: colors.muted, fontSize: 13, fontWeight: '600', marginRight: 8, maxWidth: 112 }} numberOfLines={1}>
+                    @{username ?? ''}
+                  </Text>
+                )}
+              />
+            ) : null}
             <MenuRow icon="users" label={tr('profile.myClubs')} onPress={() => router.push('/my-clubs')} />
             <MenuRow
               icon="user"

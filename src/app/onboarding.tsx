@@ -93,7 +93,7 @@ export default function OnboardingScreen() {
       setError(err);
       return;
     }
-    router.replace(role === 'club' ? '/create-club' : '/(tabs)');
+    router.replace(role === 'club' ? '/create-club' : '/username-setup');
   };
 
   return (

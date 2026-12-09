@@ -9,7 +9,7 @@ import BottomBar from '../../../components/BottomBar';
 export default function TabsLayout() {
   const { colors } = useTheme();
   const { isLoaded, isSignedIn } = useAuth({ treatPendingAsSignedOut: false });
-  const { loading, role, myClub } = useApp();
+  const { loading, role, username, myClub } = useApp();
 
   if (!isLoaded || (isSignedIn && loading)) {
     return (
@@ -23,6 +23,9 @@ export default function TabsLayout() {
 
   // First time after sign-in: choose "user" or "club"
   if (!role) return <Redirect href="/onboarding" />;
+
+  // Student accounts must choose a public ClubPost username before entering the app.
+  if (role === 'user' && !username) return <Redirect href="/username-setup" />;
 
   // Club account without a club (or with a rejected one): show the registration form
   if (role === 'club' && (!myClub || myClub.status === 'rejected')) {

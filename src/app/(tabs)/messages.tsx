@@ -1,7 +1,7 @@
 import { useTheme } from '../../../lib/theme-context';
 import { useLanguage } from '../../../lib/language-context';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Pressable, Text, View } from 'react-native';
+import { ActivityIndicator, FlatList, KeyboardAvoidingView, Platform, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
@@ -13,8 +13,6 @@ import Screen from '../../../components/ui/Screen';
 import ScreenHeader from '../../../components/ui/ScreenHeader';
 import Banner from '../../../components/ui/Banner';
 import EmptyState from '../../../components/ui/EmptyState';
-import Button from '../../../components/ui/Button';
-import TextField from '../../../components/ui/TextField';
 import SearchInput from '../../../components/ui/SearchInput';
 import UnderlineTabs from '../../../components/ui/UnderlineTabs';
 import { timeAgo } from '../../../lib/time';
@@ -89,13 +87,6 @@ export default function MessagesScreen() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [startingUserId, setStartingUserId] = useState<string | null>(null);
-  const [myUsername, setMyUsername] = useState<string | null>(null);
-  const [usernameDraft, setUsernameDraft] = useState('');
-  const [usernameLoading, setUsernameLoading] = useState(false);
-  const [usernamePanelExpanded, setUsernamePanelExpanded] = useState(true);
-  const [usernameSaving, setUsernameSaving] = useState(false);
-  const [usernameError, setUsernameError] = useState<string | null>(null);
-  const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
 
   const userId = user?.id;
   const ownedApprovedClubId = myClub?.status === 'approved' ? myClub.id : null;
@@ -162,78 +153,6 @@ export default function MessagesScreen() {
       if (isFocusedRef.current && requestId === requestIdRef.current) setLoading(false);
     }
   }, [supabase, userId, user, role, ownedApprovedClubId, tr]);
-
-  // Fetch the signed-in student's ClubPost username. This value is independent
-  // from Clerk's optional username field.
-  useEffect(() => {
-    if (!userId || role !== 'user') {
-      setMyUsername(null);
-      setUsernameDraft('');
-      setUsernameLoading(false);
-      return;
-    }
-
-    let active = true;
-    setUsernameLoading(true);
-    setUsernameError(null);
-    void supabase
-      .from('profiles')
-      .select('username')
-      .eq('id', userId)
-      .maybeSingle()
-      .then(({ data, error }) => {
-        if (!active) return;
-        if (error) {
-          setUsernameError(error.message);
-          return;
-        }
-        const username = typeof data?.username === 'string' ? data.username : null;
-        setMyUsername(username);
-        setUsernameDraft(username ?? '');
-        // Existing usernames start compact; students without one keep the expanded setup form.
-        if (username) setUsernamePanelExpanded(false);
-      })
-      .finally(() => {
-        if (active) setUsernameLoading(false);
-      });
-
-    return () => {
-      active = false;
-    };
-  }, [supabase, userId, role]);
-
-  const saveUsername = useCallback(async () => {
-    if (!userId || usernameSaving) return;
-    const candidate = usernameDraft.trim().replace(/^@/, '').toLowerCase();
-    if (!/^[a-z0-9][a-z0-9._-]{1,22}[a-z0-9]$/.test(candidate)) {
-      setUsernameError(tr('messages.usernameInvalid'));
-      setUsernameSuccess(null);
-      return;
-    }
-
-    setUsernameSaving(true);
-    setUsernameError(null);
-    setUsernameSuccess(null);
-    try {
-      const { data, error } = await supabase.rpc('set_my_username', { p_username: candidate });
-      if (error) {
-        const message = error.message ?? '';
-        if (message.includes('USERNAME_TAKEN')) throw new Error(tr('messages.usernameTaken'));
-        if (message.includes('INVALID_USERNAME')) throw new Error(tr('messages.usernameInvalid'));
-        if (message.includes('RESERVED_USERNAME')) throw new Error(tr('messages.usernameReserved'));
-        throw new Error(tr('messages.usernameSaveFailed'));
-      }
-      const savedUsername = typeof data === 'string' ? data : candidate;
-      setMyUsername(savedUsername);
-      setUsernameDraft(savedUsername);
-      setUsernameSuccess(tr('messages.usernameSaved'));
-      setUsernamePanelExpanded(false);
-    } catch (error: unknown) {
-      setUsernameError(error instanceof Error ? error.message : tr('messages.usernameSaveFailed'));
-    } finally {
-      setUsernameSaving(false);
-    }
-  }, [supabase, userId, usernameDraft, usernameSaving, tr]);
 
   // Search the directory through a narrowly scoped database function. Search is
   // debounced and stale responses are ignored when the query changes quickly.
@@ -597,66 +516,6 @@ export default function MessagesScreen() {
             <EmptyState icon="users" title={tr('messages.studentsOnlyTitle')} message={tr('messages.studentsOnlyHint')} />
           ) : (
             <>
-              <Card padding={14} style={{ marginBottom: 14 }}>
-                <Pressable
-                  onPress={() => setUsernamePanelExpanded((expanded) => !expanded)}
-                  accessibilityRole="button"
-                  accessibilityState={{ expanded: usernamePanelExpanded }}
-                  accessibilityLabel={tr('messages.usernameTitle')}
-                  hitSlop={6}
-                  style={{ flexDirection: 'row', alignItems: 'center', minHeight: 42 }}
-                >
-                  <View style={{ flex: 1, minWidth: 0, paddingRight: 12 }}>
-                    <Text style={{ color: colors.navy, fontSize: 15, fontWeight: '700' }}>
-                      {tr('messages.usernameTitle')}
-                    </Text>
-                    <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginTop: 3 }} numberOfLines={2}>
-                      {myUsername
-                        ? tr('messages.usernameCurrent', { username: myUsername })
-                        : tr('messages.usernameHint')}
-                    </Text>
-                  </View>
-                  <View style={{ width: 34, height: 34, borderRadius: 12, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' }}>
-                    <Icon name={usernamePanelExpanded ? 'chevron-up' : 'chevron-down'} size={18} color={colors.primary} />
-                  </View>
-                </Pressable>
-
-                {usernamePanelExpanded ? (
-                  <View style={{ marginTop: 14 }}>
-                    {usernameLoading ? (
-                      <ActivityIndicator color={colors.primary} style={{ marginVertical: 12 }} />
-                    ) : (
-                      <>
-                        <TextField
-                          label={tr('messages.usernameLabel')}
-                          value={usernameDraft}
-                          onChangeText={(value) => {
-                            setUsernameDraft(value.replace(/^@/, '').toLowerCase());
-                            setUsernameError(null);
-                            setUsernameSuccess(null);
-                          }}
-                          placeholder={tr('messages.usernamePlaceholder')}
-                          autoCapitalize="none"
-                          autoCorrect={false}
-                          maxLength={24}
-                          hint={tr('messages.usernameRules')}
-                        />
-                        {usernameError ? <Banner>{usernameError}</Banner> : null}
-                        {usernameSuccess ? (
-                          <Text style={{ color: colors.success, fontSize: 13, marginBottom: 10 }}>{usernameSuccess}</Text>
-                        ) : null}
-                        <Button
-                          label={tr('messages.saveUsername')}
-                          onPress={() => void saveUsername()}
-                          loading={usernameSaving}
-                          disabled={usernameSaving || !usernameDraft.trim()}
-                          fullWidth
-                        />
-                      </>
-                    )}
-                  </View>
-                ) : null}
-              </Card>
               <SearchInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}

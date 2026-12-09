@@ -24,10 +24,12 @@ export type MyClub = {
 type AppContextType = {
   loading: boolean;
   role: Role | null;
+  username: string | null;
   myClub: MyClub | null;
   followedIds: number[];
   followVersion: number;
   chooseRole: (role: Role) => Promise<string | null>; // returns an error message or null
+  saveUsername: (username: string) => Promise<{ username: string | null; error: string | null }>;
   toggleFollow: (clubId: number) => Promise<void>;
   refresh: () => Promise<void>;
 };
@@ -46,6 +48,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
 
   const [loadedFor, setLoadedFor] = useState<string | null>(null);
   const [role, setRole] = useState<Role | null>(null);
+  const [username, setUsernameState] = useState<string | null>(null);
   const [myClub, setMyClub] = useState<MyClub | null>(null);
   const [followedIds, setFollowedIds] = useState<number[]>([]);
   const [followVersion, setFollowVersion] = useState(0);
@@ -61,6 +64,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (!userId) {
       activeUserIdRef.current = null;
       setRole(null);
+      setUsernameState(null);
       setMyClub(null);
       setFollowedIds([]);
       return;
@@ -70,12 +74,13 @@ export function AppProvider({ children }: { children: ReactNode }) {
     if (activeUserIdRef.current !== userId) {
       activeUserIdRef.current = userId;
       setRole(null);
+      setUsernameState(null);
       setMyClub(null);
       setFollowedIds([]);
     }
     try {
       const [p, c, f] = await Promise.all([
-        db.from('profiles').select('role').eq('id', userId).maybeSingle(),
+        db.from('profiles').select('role, username').eq('id', userId).maybeSingle(),
         db
           .from('clubs')
           .select('id, name, status, avatar_url, ai_reasoning')
@@ -87,6 +92,7 @@ export function AppProvider({ children }: { children: ReactNode }) {
       ]);
       if (requestId !== refreshRequestRef.current) return;
       setRole((p.data?.role as Role) ?? null);
+      setUsernameState(typeof p.data?.username === 'string' && p.data.username.length > 0 ? p.data.username : null);
       setMyClub((c.data as MyClub) ?? null);
       if (f.error) {
         // Keep the last known state on transient failures; showing zero would be misleading.
@@ -172,6 +178,32 @@ export function AppProvider({ children }: { children: ReactNode }) {
     [userId]
   );
 
+  const saveUsername = useCallback(
+    async (rawUsername: string): Promise<{ username: string | null; error: string | null }> => {
+      if (!userId || role !== 'user') {
+        return { username: null, error: 'STUDENT_ACCOUNT_REQUIRED' };
+      }
+
+      const candidate = rawUsername.trim().replace(/^@+/, '').toLowerCase();
+      const { data, error } = await supabaseRef.current.rpc('set_my_username', {
+        p_username: candidate,
+      });
+
+      if (error) {
+        return { username: null, error: error.message || 'USERNAME_SAVE_FAILED' };
+      }
+
+      if (latestUserIdRef.current !== userId) {
+        return { username: null, error: 'SESSION_CHANGED' };
+      }
+
+      const savedUsername = typeof data === 'string' ? data : candidate;
+      setUsernameState(savedUsername);
+      return { username: savedUsername, error: null };
+    },
+    [userId, role],
+  );
+
   const toggleFollow = useCallback(
     async (clubId: number) => {
       if (!userId || !Number.isSafeInteger(clubId) || clubId <= 0) return;
@@ -221,8 +253,8 @@ export function AppProvider({ children }: { children: ReactNode }) {
   );
 
   const value = useMemo(
-    () => ({ loading, role, myClub, followedIds, followVersion, chooseRole, toggleFollow, refresh }),
-    [loading, role, myClub, followedIds, followVersion, chooseRole, toggleFollow, refresh]
+    () => ({ loading, role, username, myClub, followedIds, followVersion, chooseRole, saveUsername, toggleFollow, refresh }),
+    [loading, role, username, myClub, followedIds, followVersion, chooseRole, saveUsername, toggleFollow, refresh]
   );
 
   return <AppContext.Provider value={value}>{children}</AppContext.Provider>;
