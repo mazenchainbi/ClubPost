@@ -1,6 +1,6 @@
 import { useTheme } from '../../../lib/theme-context';
 import { useLanguage } from '../../../lib/language-context';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ActivityIndicator,
   KeyboardAvoidingView,
@@ -12,15 +12,15 @@ import {
   TextInput,
   View,
 } from 'react-native';
+import type { ScrollViewInstance } from 'react-native';
 import { useFocusEffect, useLocalSearchParams, useRouter } from 'expo-router';
 import { useUser } from '@clerk/expo';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useSupabase } from '../../../lib/supabase';
-import { radii } from '../../../lib/theme';
+import { useKeyboard } from '../../../lib/use-keyboard';
 import { timeAgo } from '../../../lib/time';
 import Avatar from '../../../components/Avatar';
 import Banner from '../../../components/ui/Banner';
-import Button from '../../../components/ui/Button';
 import Card from '../../../components/ui/Card';
 import Icon from '../../../components/ui/Icon';
 import type { Discussion } from '../../../lib/use-discussions';
@@ -36,11 +36,12 @@ type Comment = {
 };
 
 export default function DiscussionDetailScreen() {
-  const { colors } = useTheme();
+  const { colors, shadows } = useTheme();
   const { t: tr, language } = useLanguage();
-  const topicKey = discussion?.topic === 'Studies' ? 'discussion.topicStudies' : discussion?.topic === 'Technology' ? 'discussion.topicTechnology' : discussion?.topic === 'Campus' ? 'discussion.topicCampus' : discussion?.topic === 'Events' ? 'discussion.topicEvents' : 'discussion.topicGeneral';
   const router = useRouter();
   const insets = useSafeAreaInsets();
+  const keyboard = useKeyboard();
+  const commentsScrollRef = useRef<ScrollViewInstance>(null);
   const supabase = useSupabase();
   const { user } = useUser();
   const { id: rawId } = useLocalSearchParams<{ id: string }>();
@@ -56,6 +57,14 @@ export default function DiscussionDetailScreen() {
   const [error, setError] = useState<string | null>(null);
   const [optionsMode, setOptionsMode] = useState<'actions' | 'delete' | null>(null);
   const [deleting, setDeleting] = useState(false);
+  const topicKey = discussion?.topic === 'Studies' ? 'discussion.topicStudies' : discussion?.topic === 'Technology' ? 'discussion.topicTechnology' : discussion?.topic === 'Campus' ? 'discussion.topicCampus' : discussion?.topic === 'Events' ? 'discussion.topicEvents' : 'discussion.topicGeneral';
+
+  // Keep the latest comments visible when the keyboard opens or a comment is added.
+  useEffect(() => {
+    if (!keyboard.open) return;
+    const frame = requestAnimationFrame(() => commentsScrollRef.current?.scrollToEnd({ animated: true }));
+    return () => cancelAnimationFrame(frame);
+  }, [keyboard.open, comments.length]);
 
   const load = useCallback(async () => {
     if (!Number.isFinite(discussionId) || discussionId <= 0) {
@@ -230,6 +239,14 @@ export default function DiscussionDetailScreen() {
   };
 
   const topPad = Platform.OS === 'android' ? insets.top + 8 : insets.top + 4;
+  // Mirrors the Messages composer: iOS uses KeyboardAvoidingView, while Android
+  // edge-to-edge keyboards need an explicit bottom offset from useKeyboard().
+  const composerBottom = keyboard.open
+    ? Platform.OS === 'android'
+      ? keyboard.height + 10
+      : 10
+    : Math.max(insets.bottom, 10);
+  const canSendComment = Boolean(commentText.trim()) && !sending;
 
   return (
     <>
@@ -273,6 +290,7 @@ export default function DiscussionDetailScreen() {
       ) : (
         <>
           <ScrollView
+            ref={commentsScrollRef}
             keyboardShouldPersistTaps="handled"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{ paddingHorizontal: 20, paddingBottom: 22 }}
@@ -354,7 +372,18 @@ export default function DiscussionDetailScreen() {
           </ScrollView>
 
           {discussion ? (
-            <View style={{ flexDirection: 'row', alignItems: 'flex-end', paddingHorizontal: 16, paddingTop: 10, paddingBottom: Math.max(insets.bottom, 12), borderTopWidth: 1, borderTopColor: colors.border, backgroundColor: colors.surface }}>
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 16,
+                paddingTop: 10,
+                paddingBottom: composerBottom,
+                backgroundColor: colors.surface,
+                borderTopWidth: 1,
+                borderTopColor: colors.border,
+              }}
+            >
               <TextInput
                 value={commentText}
                 onChangeText={setCommentText}
@@ -363,17 +392,58 @@ export default function DiscussionDetailScreen() {
                 multiline
                 maxLength={2000}
                 editable={!sending}
-                style={{ flex: 1, maxHeight: 112, minHeight: 44, backgroundColor: colors.bg, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg, paddingHorizontal: 14, paddingVertical: 11, color: colors.navy, fontSize: 14, lineHeight: 20, marginRight: 10 }}
+                returnKeyType="default"
+                blurOnSubmit={false}
+                style={{
+                  flex: 1,
+                  minHeight: 50,
+                  maxHeight: 120,
+                  backgroundColor: colors.bg,
+                  borderWidth: 1,
+                  borderColor: colors.border,
+                  borderRadius: 22,
+                  paddingHorizontal: 16,
+                  paddingTop: 11,
+                  paddingBottom: 11,
+                  marginRight: 10,
+                  color: colors.text,
+                  fontSize: 15.5,
+                  lineHeight: 21,
+                  writingDirection: 'auto',
+                }}
               />
-              <Button
-                label={tr('discussion.send')}
-                icon="send"
-                size="sm"
-                loading={sending}
-                disabled={!commentText.trim() || sending}
+              <Pressable
                 onPress={submitComment}
-                style={{ minWidth: 82, marginBottom: 1 }}
-              />
+                disabled={!canSendComment}
+                accessibilityRole="button"
+                accessibilityLabel={tr('discussion.send')}
+                accessibilityState={{ disabled: !canSendComment }}
+                hitSlop={4}
+                style={({ pressed }) => [
+                  {
+                    width: 52,
+                    height: 52,
+                    flexShrink: 0,
+                    alignSelf: 'center',
+                    borderRadius: 17,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    backgroundColor: canSendComment
+                      ? pressed ? colors.primaryPressed : colors.primary
+                      : colors.tintStrong,
+                    borderWidth: canSendComment ? 0 : 1,
+                    borderColor: canSendComment ? 'transparent' : colors.border,
+                    transform: [{ scale: pressed && canSendComment ? 0.96 : 1 }],
+                  },
+                  canSendComment ? shadows.card : null,
+                ]}
+              >
+                {sending ? (
+                  <ActivityIndicator size="small" color={colors.onPrimary} />
+                ) : (
+                  <Icon name="send" size={20} color={canSendComment ? colors.onPrimary : colors.primary} />
+                )}
+              </Pressable>
             </View>
           ) : null}
         </>

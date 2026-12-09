@@ -1,7 +1,6 @@
-import { useTheme } from '../../lib/theme-context';
 import { useEffect, useState, type ReactNode } from 'react';
 import { Image, StyleSheet, View, type DimensionValue, type ImageResizeMode, type ImageSourcePropType, type StyleProp, type ViewStyle } from 'react-native';
-
+import { useTheme } from '../../lib/theme-context';
 
 export type ImageSource = ImageSourcePropType | string | null | undefined;
 
@@ -30,6 +29,7 @@ export default function AppImage({
   fallback,
   hideWhenMissing = false,
   backgroundColor,
+  preserveAspectRatio = false,
   style,
   children,
 }: {
@@ -42,6 +42,8 @@ export default function AppImage({
   fallback?: ReactNode;
   hideWhenMissing?: boolean;
   backgroundColor?: string;
+  /** Use the source image dimensions to size the container without cropping. */
+  preserveAspectRatio?: boolean;
   style?: StyleProp<ViewStyle>;
   children?: ReactNode;
 }) {
@@ -50,18 +52,32 @@ export default function AppImage({
   const resolved = normalize(source);
   const key = resolved && typeof resolved === 'object' && 'uri' in resolved ? resolved.uri : String(resolved);
   const [failed, setFailed] = useState(false);
+  const [intrinsicAspectRatio, setIntrinsicAspectRatio] = useState<number | null>(null);
 
   useEffect(() => {
     setFailed(false);
+    setIntrinsicAspectRatio(null);
   }, [key]);
 
   const showImage = !!resolved && !failed;
   if (!showImage && hideWhenMissing) return null;
 
+  const effectiveAspectRatio = preserveAspectRatio
+    ? intrinsicAspectRatio ?? aspectRatio ?? 16 / 9
+    : aspectRatio;
+
   return (
     <View
       style={[
-        { width: width ?? '100%', height, aspectRatio, borderRadius: radius, overflow: 'hidden', backgroundColor: resolvedBackgroundColor },
+        {
+          width: width ?? '100%',
+          height: preserveAspectRatio ? undefined : height,
+          aspectRatio: effectiveAspectRatio,
+          maxHeight: preserveAspectRatio ? 640 : undefined,
+          borderRadius: radius,
+          overflow: 'hidden',
+          backgroundColor: resolvedBackgroundColor,
+        },
         style,
       ]}
     >
@@ -70,6 +86,16 @@ export default function AppImage({
           source={resolved!}
           resizeMode={resizeMode}
           onError={() => setFailed(true)}
+          onLoad={(event) => {
+            if (!preserveAspectRatio) return;
+            const imageWidth = event.nativeEvent.source.width;
+            const imageHeight = event.nativeEvent.source.height;
+            if (imageWidth > 0 && imageHeight > 0) {
+              // Clamp extreme panoramas/portraits to a comfortable feed frame.
+              // `contain` still shows the complete image without cropping.
+              setIntrinsicAspectRatio(Math.max(0.8, Math.min(1.8, imageWidth / imageHeight)));
+            }
+          }}
           style={StyleSheet.absoluteFill}
         />
       ) : (

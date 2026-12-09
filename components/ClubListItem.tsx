@@ -18,6 +18,7 @@ export default function ClubListItem({
   onPress,
   onToggleFollow,
   onMessage,
+  messageAsButton = false,
 }: {
   club: ClubSummary;
   isFollowing: boolean;
@@ -26,6 +27,7 @@ export default function ClubListItem({
   onPress: () => void;
   onToggleFollow: () => void;
   onMessage?: () => void;
+  messageAsButton?: boolean;
 }) {
   const { colors } = useTheme();
   const { t: tr } = useLanguage();
@@ -59,9 +61,18 @@ export default function ClubListItem({
               size="sm"
               variant={isFollowing ? 'secondary' : 'primary'}
               onPress={onToggleFollow}
-              style={{ minWidth: 96 }}
+              style={{ minWidth: messageAsButton ? 120 : 96 }}
             />
-            {onMessage && (
+            {onMessage && (messageAsButton ? (
+              <Button
+                label={tr('club.message')}
+                icon="message"
+                size="sm"
+                variant="secondary"
+                onPress={onMessage}
+                style={{ minWidth: 120, marginTop: 8 }}
+              />
+            ) : (
               <IconButton
                 icon="message"
                 label={`${tr('club.message')} ${club.name}`}
@@ -70,7 +81,7 @@ export default function ClubListItem({
                 onPress={onMessage}
                 style={{ marginTop: 10 }}
               />
-            )}
+            ))}
           </View>
         )}
       </View>

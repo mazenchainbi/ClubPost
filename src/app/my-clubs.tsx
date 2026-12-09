@@ -1,7 +1,7 @@
 import { useTheme } from '../../lib/theme-context';
 import { useLanguage } from '../../lib/language-context';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, FlatList, View } from 'react-native';
+import { ActivityIndicator, FlatList, Pressable, Text, View } from 'react-native';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { useSupabase } from '../../lib/supabase';
 import { useApp } from '../../lib/app-context';
@@ -9,15 +9,14 @@ import { useStartChat } from '../../lib/use-start-chat';
 import { useFollowerCounts } from '../../lib/use-follower-counts';
 import ClubListItem, { type ClubSummary } from '../../components/ClubListItem';
 import Screen from '../../components/ui/Screen';
-import ScreenHeader from '../../components/ui/ScreenHeader';
-import IconButton from '../../components/ui/IconButton';
+import Icon from '../../components/ui/Icon';
 import EmptyState from '../../components/ui/EmptyState';
 import Banner from '../../components/ui/Banner';
 
 
 // Clubs I follow (plus my own club, if I represent one).
 export default function MyClubsScreen() {
-  const { colors } = useTheme();
+  const { colors, type } = useTheme();
   const { t: tr } = useLanguage();
   const router = useRouter();
   const supabase = useSupabase();
@@ -62,15 +61,40 @@ export default function MyClubsScreen() {
 
   return (
     <Screen>
-      <View style={{ flexDirection: 'row', alignItems: 'flex-start' }}>
-        <IconButton
-          icon="arrow-left"
-          label={tr('common.back')}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          marginBottom: 16,
+        }}
+      >
+        <Pressable
           onPress={() => (router.canGoBack() ? router.back() : router.replace('/(tabs)'))}
-          style={{ marginRight: 12, marginTop: 2 }}
-        />
-        <View style={{ flex: 1 }}>
-          <ScreenHeader title={tr('myClubs.title')} subtitle={tr('myClubs.subtitle')} />
+          hitSlop={8}
+          accessibilityRole="button"
+          accessibilityLabel={tr('common.back')}
+          style={({ pressed }) => ({
+            width: 44,
+            height: 44,
+            borderRadius: 14,
+            marginRight: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
+            backgroundColor: pressed ? colors.tintStrong : colors.tint,
+            borderWidth: 1,
+            borderColor: colors.border,
+            opacity: pressed ? 0.82 : 1,
+          })}
+        >
+          <Icon name="arrow-left" size={21} color={colors.primary} strokeWidth={2.3} />
+        </Pressable>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Text style={type.title} numberOfLines={1}>
+            {tr('myClubs.title')}
+          </Text>
+          <Text style={[type.subtitle, { marginTop: 2 }]} numberOfLines={2}>
+            {tr('myClubs.subtitle')}
+          </Text>
         </View>
       </View>
 
@@ -93,6 +117,7 @@ export default function MyClubsScreen() {
             onPress={() => router.push({ pathname: '/club/[id]', params: { id: String(item.id) } })}
             onToggleFollow={() => toggleFollow(item.id)}
             onMessage={myClub?.id === item.id ? undefined : () => startChat(item.id, item.name)}
+            messageAsButton
           />
         )}
         ListEmptyComponent={
