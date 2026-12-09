@@ -7,11 +7,14 @@ import { useUser } from '@clerk/expo';
 import { useSupabase } from '../../../lib/supabase';
 import { useApp } from '../../../lib/app-context';
 import Avatar from '../../../components/Avatar';
+import Icon from '../../../components/ui/Icon';
 import Card from '../../../components/ui/Card';
 import Screen from '../../../components/ui/Screen';
 import ScreenHeader from '../../../components/ui/ScreenHeader';
 import Banner from '../../../components/ui/Banner';
 import EmptyState from '../../../components/ui/EmptyState';
+import Button from '../../../components/ui/Button';
+import TextField from '../../../components/ui/TextField';
 import SearchInput from '../../../components/ui/SearchInput';
 import UnderlineTabs from '../../../components/ui/UnderlineTabs';
 import { timeAgo } from '../../../lib/time';
@@ -46,9 +49,21 @@ type StudentSearchResult = {
   avatar_url: string | null;
 };
 
+type ActivityGroupChatRow = {
+  id: string;
+  group_type: 'project' | 'event';
+  project_id: string | null;
+  event_id: string | null;
+  title: string;
+  last_message_text: string | null;
+  last_message_at: string;
+  member_count: number;
+};
+
 type InboxItem =
   | { kind: 'club'; id: string; sortAt: string; conversation: ClubConversationRow }
-  | { kind: 'direct'; id: string; sortAt: string; conversation: DirectConversationRow };
+  | { kind: 'direct'; id: string; sortAt: string; conversation: DirectConversationRow }
+  | { kind: 'group'; id: string; sortAt: string; groupChat: ActivityGroupChatRow };
 
 type InboxTab = 'chats' | 'people';
 
@@ -64,6 +79,7 @@ export default function MessagesScreen() {
 
   const [conversations, setConversations] = useState<ClubConversationRow[]>([]);
   const [directConversations, setDirectConversations] = useState<DirectConversationRow[]>([]);
+  const [activityGroupChats, setActivityGroupChats] = useState<ActivityGroupChatRow[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
@@ -73,13 +89,18 @@ export default function MessagesScreen() {
   const [searching, setSearching] = useState(false);
   const [searchError, setSearchError] = useState<string | null>(null);
   const [startingUserId, setStartingUserId] = useState<string | null>(null);
+  const [myUsername, setMyUsername] = useState<string | null>(null);
+  const [usernameDraft, setUsernameDraft] = useState('');
+  const [usernameLoading, setUsernameLoading] = useState(false);
+  const [usernameSaving, setUsernameSaving] = useState(false);
+  const [usernameError, setUsernameError] = useState<string | null>(null);
+  const [usernameSuccess, setUsernameSuccess] = useState<string | null>(null);
 
   const userId = user?.id;
   const ownedApprovedClubId = myClub?.status === 'approved' ? myClub.id : null;
   const isFocusedRef = useRef(false);
   const requestIdRef = useRef(0);
   const searchRequestIdRef = useRef(0);
-  const syncedProfileIdRef = useRef<string | null>(null);
 
   const loadConversations = useCallback(async () => {
     if (!isFocusedRef.current) return;
@@ -88,33 +109,17 @@ export default function MessagesScreen() {
     if (!userId) {
       setConversations([]);
       setDirectConversations([]);
+      setActivityGroupChats([]);
       setLoading(false);
       return;
     }
 
     try {
-      // Clerk is the identity provider. Each student publishes only their own
-      // searchable name/username/avatar into the private-to-public profile row.
-      if (role === 'user' && syncedProfileIdRef.current !== userId) {
-        const displayName =
-          user.fullName?.trim() ||
-          [user.firstName, user.lastName].filter(Boolean).join(' ').trim() ||
-          user.username ||
-          tr('common.student');
-        const { error: syncError } = await supabase.rpc('sync_my_public_profile', {
-          p_display_name: displayName,
-          p_username: user.username ?? null,
-          p_avatar_url: user.imageUrl ?? null,
-        });
-        if (syncError) throw new Error(syncError.message);
-        syncedProfileIdRef.current = userId;
-      }
-
       const filter = ownedApprovedClubId
         ? `student_id.eq.${userId},club_id.eq.${ownedApprovedClubId}`
         : `student_id.eq.${userId}`;
 
-      const [clubResult, directResult] = await Promise.all([
+      const [clubResult, directResult, groupResult] = await Promise.all([
         supabase
           .from('conversations')
           .select('id, club_id, student_id, student_name, last_message_text, last_message_at, clubs(id, name, avatar_url, owner_id)')
@@ -122,13 +127,14 @@ export default function MessagesScreen() {
           .order('last_message_at', { ascending: false })
           .limit(50),
         supabase.rpc('get_my_direct_conversations'),
+        supabase.rpc('get_my_activity_group_chats'),
       ]);
 
       // Ignore results from an older request or a screen that is no longer visible.
       if (!isFocusedRef.current || requestId !== requestIdRef.current) return;
 
-      if (clubResult.error || directResult.error) {
-        setErrorMsg(clubResult.error?.message ?? directResult.error?.message ?? tr('common.error'));
+      if (clubResult.error || directResult.error || groupResult.error) {
+        setErrorMsg(clubResult.error?.message ?? directResult.error?.message ?? groupResult.error?.message ?? tr('common.error'));
       } else {
         setErrorMsg(null);
       }
@@ -145,6 +151,9 @@ export default function MessagesScreen() {
       if (!directResult.error) {
         setDirectConversations((directResult.data ?? []) as DirectConversationRow[]);
       }
+      if (!groupResult.error) {
+        setActivityGroupChats((groupResult.data ?? []) as ActivityGroupChatRow[]);
+      }
     } catch (error: unknown) {
       if (!isFocusedRef.current || requestId !== requestIdRef.current) return;
       setErrorMsg(error instanceof Error ? error.message : tr('common.error'));
@@ -152,6 +161,75 @@ export default function MessagesScreen() {
       if (isFocusedRef.current && requestId === requestIdRef.current) setLoading(false);
     }
   }, [supabase, userId, user, role, ownedApprovedClubId, tr]);
+
+  // Fetch the signed-in student's ClubPost username. This value is independent
+  // from Clerk's optional username field.
+  useEffect(() => {
+    if (!userId || role !== 'user') {
+      setMyUsername(null);
+      setUsernameDraft('');
+      setUsernameLoading(false);
+      return;
+    }
+
+    let active = true;
+    setUsernameLoading(true);
+    setUsernameError(null);
+    void supabase
+      .from('profiles')
+      .select('username')
+      .eq('id', userId)
+      .maybeSingle()
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          setUsernameError(error.message);
+          return;
+        }
+        const username = typeof data?.username === 'string' ? data.username : null;
+        setMyUsername(username);
+        setUsernameDraft(username ?? '');
+      })
+      .finally(() => {
+        if (active) setUsernameLoading(false);
+      });
+
+    return () => {
+      active = false;
+    };
+  }, [supabase, userId, role]);
+
+  const saveUsername = useCallback(async () => {
+    if (!userId || usernameSaving) return;
+    const candidate = usernameDraft.trim().replace(/^@/, '').toLowerCase();
+    if (!/^[a-z0-9][a-z0-9._-]{1,22}[a-z0-9]$/.test(candidate)) {
+      setUsernameError(tr('messages.usernameInvalid'));
+      setUsernameSuccess(null);
+      return;
+    }
+
+    setUsernameSaving(true);
+    setUsernameError(null);
+    setUsernameSuccess(null);
+    try {
+      const { data, error } = await supabase.rpc('set_my_username', { p_username: candidate });
+      if (error) {
+        const message = error.message ?? '';
+        if (message.includes('USERNAME_TAKEN')) throw new Error(tr('messages.usernameTaken'));
+        if (message.includes('INVALID_USERNAME')) throw new Error(tr('messages.usernameInvalid'));
+        if (message.includes('RESERVED_USERNAME')) throw new Error(tr('messages.usernameReserved'));
+        throw new Error(tr('messages.usernameSaveFailed'));
+      }
+      const savedUsername = typeof data === 'string' ? data : candidate;
+      setMyUsername(savedUsername);
+      setUsernameDraft(savedUsername);
+      setUsernameSuccess(tr('messages.usernameSaved'));
+    } catch (error: unknown) {
+      setUsernameError(error instanceof Error ? error.message : tr('messages.usernameSaveFailed'));
+    } finally {
+      setUsernameSaving(false);
+    }
+  }, [supabase, userId, usernameDraft, usernameSaving, tr]);
 
   // Search the directory through a narrowly scoped database function. Search is
   // debounced and stale responses are ignored when the query changes quickly.
@@ -225,6 +303,25 @@ export default function MessagesScreen() {
         }
 
         channel = channel
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'activity_group_chats',
+            },
+            reloadInbox,
+          )
+          .on(
+            'postgres_changes',
+            {
+              event: '*',
+              schema: 'public',
+              table: 'activity_group_chat_members',
+              filter: `user_id=eq.${userId}`,
+            },
+            reloadInbox,
+          )
           .on(
             'postgres_changes',
             {
@@ -310,6 +407,12 @@ export default function MessagesScreen() {
       sortAt: conversation.last_message_at,
       conversation,
     })),
+    ...activityGroupChats.map((groupChat) => ({
+      kind: 'group' as const,
+      id: `group-${groupChat.id}`,
+      sortAt: groupChat.last_message_at,
+      groupChat,
+    })),
   ].sort((a, b) => new Date(b.sortAt).getTime() - new Date(a.sortAt).getTime());
 
   const tabs = role === 'user'
@@ -343,6 +446,35 @@ export default function MessagesScreen() {
           contentContainerStyle={{ paddingHorizontal: 20, paddingTop: 16, paddingBottom: 110, flexGrow: 1 }}
           ItemSeparatorComponent={ConversationSeparator}
           renderItem={({ item }) => {
+            if (item.kind === 'group') {
+              const groupChat = item.groupChat;
+              const groupLabel = groupChat.group_type === 'event'
+                ? tr('groupChat.eventLabel')
+                : tr('groupChat.projectLabel');
+              return (
+                <Card
+                  padding={16}
+                  onPress={() => router.push({ pathname: '/group-chat/[groupId]', params: { groupId: groupChat.id } })}
+                >
+                  <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                    <View style={{ width: 52, height: 52, borderRadius: 17, backgroundColor: colors.tint, alignItems: 'center', justifyContent: 'center' }}>
+                      <Icon name={groupChat.group_type === 'event' ? 'calendar' : 'users'} size={23} color={colors.primary} />
+                    </View>
+                    <View style={{ flex: 1, marginLeft: 14 }}>
+                      <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                        <Text style={{ flex: 1, fontWeight: '700', fontSize: 16, color: colors.navy }} numberOfLines={1}>{groupChat.title}</Text>
+                        <Text style={{ color: colors.mutedLight, fontSize: 12, marginLeft: 8 }}>{timeAgo(groupChat.last_message_at, true, language)}</Text>
+                      </View>
+                      <Text style={{ color: colors.primary, fontSize: 11, fontWeight: '700', marginTop: 3 }}>{groupLabel} · {tr('groupChat.members', { count: groupChat.member_count })}</Text>
+                      <Text style={{ color: groupChat.last_message_text ? colors.muted : colors.mutedLight, fontSize: 13, marginTop: 3 }} numberOfLines={1}>
+                        {groupChat.last_message_text ?? tr('groupChat.emptyHint')}
+                      </Text>
+                    </View>
+                  </View>
+                </Card>
+              );
+            }
+
             if (item.kind === 'direct') {
               const conversation = item.conversation;
               const isPendingRequest = conversation.status === 'pending';
@@ -460,6 +592,47 @@ export default function MessagesScreen() {
             <EmptyState icon="users" title={tr('messages.studentsOnlyTitle')} message={tr('messages.studentsOnlyHint')} />
           ) : (
             <>
+              <Card padding={16} style={{ marginBottom: 16 }}>
+                <Text style={{ color: colors.navy, fontSize: 16, fontWeight: '700', marginBottom: 4 }}>
+                  {tr('messages.usernameTitle')}
+                </Text>
+                <Text style={{ color: colors.muted, fontSize: 13, lineHeight: 19, marginBottom: 12 }}>
+                  {myUsername
+                    ? tr('messages.usernameCurrent', { username: myUsername })
+                    : tr('messages.usernameHint')}
+                </Text>
+                {usernameLoading ? (
+                  <ActivityIndicator color={colors.primary} style={{ marginVertical: 12 }} />
+                ) : (
+                  <>
+                    <TextField
+                      label={tr('messages.usernameLabel')}
+                      value={usernameDraft}
+                      onChangeText={(value) => {
+                        setUsernameDraft(value.replace(/^@/, '').toLowerCase());
+                        setUsernameError(null);
+                        setUsernameSuccess(null);
+                      }}
+                      placeholder={tr('messages.usernamePlaceholder')}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      maxLength={24}
+                      hint={tr('messages.usernameRules')}
+                    />
+                    {usernameError ? <Banner>{usernameError}</Banner> : null}
+                    {usernameSuccess ? (
+                      <Text style={{ color: colors.success, fontSize: 13, marginBottom: 10 }}>{usernameSuccess}</Text>
+                    ) : null}
+                    <Button
+                      label={tr('messages.saveUsername')}
+                      onPress={() => void saveUsername()}
+                      loading={usernameSaving}
+                      disabled={usernameSaving || !usernameDraft.trim()}
+                      fullWidth
+                    />
+                  </>
+                )}
+              </Card>
               <SearchInput
                 value={searchQuery}
                 onChangeText={setSearchQuery}

@@ -87,6 +87,44 @@ export function AppProvider({ children }: { children: ReactNode }) {
     };
   }, [isLoaded, userId, refresh]);
 
+  // Keep the public student profile in sync for every signed-in session, not
+  // only when the user happens to open Messages. ClubPost usernames are managed
+  // separately and must never be cleared by a missing Clerk username.
+  const profileSyncKeyRef = useRef<string | null>(null);
+  useEffect(() => {
+    if (!isLoaded || !userId || role !== 'user') {
+      if (!userId) profileSyncKeyRef.current = null;
+      return;
+    }
+
+    const displayName =
+      user?.fullName?.trim() ||
+      [user?.firstName, user?.lastName].filter(Boolean).join(' ').trim() ||
+      user?.username ||
+      'Student';
+    const syncKey = [userId, displayName, user?.username ?? '', user?.imageUrl ?? ''].join('|');
+    if (profileSyncKeyRef.current === syncKey) return;
+
+    let active = true;
+    void (async () => {
+      const { error } = await supabaseRef.current.rpc('sync_my_public_profile', {
+        p_display_name: displayName,
+        p_username: user?.username ?? null,
+        p_avatar_url: user?.imageUrl ?? null,
+      });
+      if (!active) return;
+      if (error) {
+        console.warn('Public profile sync failed', error.message);
+        return;
+      }
+      profileSyncKeyRef.current = syncKey;
+    })();
+
+    return () => {
+      active = false;
+    };
+  }, [isLoaded, userId, role, user?.fullName, user?.firstName, user?.lastName, user?.username, user?.imageUrl]);
+
   // Loading until the data of THIS user has been fetched (avoids a wrong redirect flash)
   const loading = !isLoaded || (userId !== null && loadedFor !== userId);
 

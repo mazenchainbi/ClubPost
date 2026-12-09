@@ -77,6 +77,7 @@ export default function ProjectDetailScreen() {
   const [loading, setLoading] = useState(true);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [openingGroupChat, setOpeningGroupChat] = useState(false);
   const [selectedRole, setSelectedRole] = useState('');
   const [applicationMessage, setApplicationMessage] = useState('');
 
@@ -188,6 +189,26 @@ export default function ProjectDetailScreen() {
       setErrorMessage(error instanceof Error ? error.message : tr('projects.statusFailed'));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const openProjectGroupChat = async () => {
+    if (!project?.is_member || openingGroupChat) return;
+    setOpeningGroupChat(true);
+    setErrorMessage(null);
+    try {
+      const { data, error } = await supabase.rpc('get_activity_group_chat_id', {
+        p_group_type: 'project',
+        p_source_id: project.id,
+      });
+      if (error) throw error;
+      const groupId = typeof data === 'string' ? data : null;
+      if (!groupId) throw new Error(tr('groupChat.openFailed'));
+      router.push({ pathname: '/group-chat/[groupId]', params: { groupId } });
+    } catch (error: unknown) {
+      setErrorMessage(error instanceof Error ? error.message : tr('groupChat.openFailed'));
+    } finally {
+      setOpeningGroupChat(false);
     }
   };
 
@@ -352,6 +373,14 @@ export default function ProjectDetailScreen() {
 
         {project.is_owner ? (
           <View style={{ marginTop: 22 }}>
+            <Pressable
+              onPress={() => void openProjectGroupChat()}
+              disabled={openingGroupChat}
+              style={{ minHeight: 48, borderRadius: 14, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 18, opacity: openingGroupChat ? 0.65 : 1 }}
+            >
+              {openingGroupChat ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <Icon name="message" size={17} color={colors.onPrimary} />}
+              <Text style={{ color: colors.onPrimary, fontSize: 13, fontWeight: '800', marginLeft: 8 }}>{tr('groupChat.open')}</Text>
+            </Pressable>
             <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 11 }}>
               <Text style={{ color: colors.text, fontSize: 16, fontWeight: '900' }}>{tr('projects.applicants')}</Text>
               <Text style={{ color: colors.muted, fontSize: 11 }}>{tr('projects.pendingCount', { count: pendingApplications.length })}</Text>
@@ -393,7 +422,15 @@ export default function ProjectDetailScreen() {
               <Icon name="check" size={18} color={colors.primary} />
               <Text style={{ color: colors.primary, fontSize: 13, fontWeight: '800', marginLeft: 8 }}>{tr('projects.youAreMember')}</Text>
             </View>
-            <Pressable onPress={leaveProject} disabled={busy} style={{ minHeight: 44, borderRadius: 13, backgroundColor: colors.dangerBg, alignItems: 'center', justifyContent: 'center' }}>
+            <Pressable
+              onPress={() => void openProjectGroupChat()}
+              disabled={openingGroupChat}
+              style={{ minHeight: 48, borderRadius: 14, backgroundColor: colors.primary, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', opacity: openingGroupChat ? 0.65 : 1 }}
+            >
+              {openingGroupChat ? <ActivityIndicator size="small" color={colors.onPrimary} /> : <Icon name="message" size={17} color={colors.onPrimary} />}
+              <Text style={{ color: colors.onPrimary, fontSize: 13, fontWeight: '800', marginLeft: 8 }}>{tr('groupChat.open')}</Text>
+            </Pressable>
+            <Pressable onPress={leaveProject} disabled={busy || openingGroupChat} style={{ minHeight: 44, borderRadius: 13, backgroundColor: colors.dangerBg, alignItems: 'center', justifyContent: 'center' }}>
               <Text style={{ color: colors.danger, fontSize: 13, fontWeight: '800' }}>{tr('projects.leave')}</Text>
             </Pressable>
           </View>

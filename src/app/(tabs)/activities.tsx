@@ -168,13 +168,17 @@ function EventCard({
   onJoin,
   onLeave,
   onCancel,
+  onOpenChat,
+  openingChat,
 }: {
   event: CampusEvent;
   currentUserId: string;
   busy: boolean;
+  openingChat: boolean;
   onJoin: () => void;
   onLeave: () => void;
   onCancel: () => void;
+  onOpenChat: () => void;
 }) {
   const { colors, shadows } = useTheme();
   const { t: tr } = useLanguage();
@@ -280,6 +284,17 @@ function EventCard({
           </Pressable>
         )}
       </View>
+
+      {event.joined_by_me ? (
+        <Pressable
+          onPress={onOpenChat}
+          disabled={openingChat}
+          style={{ minHeight: 43, marginTop: 12, borderRadius: 13, borderWidth: 1, borderColor: colors.primary, backgroundColor: colors.tint, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', opacity: openingChat ? 0.65 : 1 }}
+        >
+          {openingChat ? <ActivityIndicator size="small" color={colors.primary} /> : <Icon name="message" size={16} color={colors.primary} />}
+          <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '800', marginLeft: 8 }}>{tr('groupChat.open')}</Text>
+        </Pressable>
+      ) : null}
     </View>
   );
 }
@@ -413,6 +428,7 @@ export default function ActivitiesScreen() {
   const [eventsRefreshing, setEventsRefreshing] = useState(false);
   const [eventsError, setEventsError] = useState<string | null>(null);
   const [busyEventId, setBusyEventId] = useState<string | null>(null);
+  const [openingGroupEventId, setOpeningGroupEventId] = useState<string | null>(null);
 
   const loadAchievements = useCallback(async () => {
     if (!user?.id) {
@@ -570,6 +586,25 @@ export default function ActivitiesScreen() {
       setBusyEventId(null);
     }
   }, [busyEventId, supabase, tr, user?.id]);
+
+  const openEventGroupChat = useCallback(async (event: CampusEvent) => {
+    if (!event.joined_by_me || openingGroupEventId) return;
+    setOpeningGroupEventId(event.id);
+    try {
+      const { data, error } = await supabase.rpc('get_activity_group_chat_id', {
+        p_group_type: 'event',
+        p_source_id: event.id,
+      });
+      if (error) throw error;
+      const groupId = typeof data === 'string' ? data : null;
+      if (!groupId) throw new Error(tr('groupChat.openFailed'));
+      router.push({ pathname: '/group-chat/[groupId]', params: { groupId } });
+    } catch (error: unknown) {
+      Alert.alert(tr('common.error'), error instanceof Error ? error.message : tr('groupChat.openFailed'));
+    } finally {
+      setOpeningGroupEventId(null);
+    }
+  }, [openingGroupEventId, router, supabase, tr]);
 
   const cancelEvent = (event: CampusEvent) => {
     Alert.alert(tr('activities.eventCancel'), tr('activities.eventCancelConfirm'), [
@@ -827,6 +862,8 @@ export default function ActivitiesScreen() {
                   onJoin={() => joinEvent(event)}
                   onLeave={() => leaveEvent(event)}
                   onCancel={() => cancelEvent(event)}
+                  onOpenChat={() => void openEventGroupChat(event)}
+                  openingChat={openingGroupEventId === event.id}
                 />
               ))}
             </View>
