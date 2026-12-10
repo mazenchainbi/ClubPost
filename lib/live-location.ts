@@ -1,6 +1,7 @@
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import * as TaskManager from 'expo-task-manager';
+import { Platform } from 'react-native';
 import type { RealtimeChannel, SupabaseClient } from '@supabase/supabase-js';
 import { getSharedSupabaseClient } from './supabase';
 
@@ -142,6 +143,7 @@ export function sendLiveLocation(
 }
 
 async function readBackgroundTargets(): Promise<BackgroundTarget[]> {
+  if (Platform.OS === 'web') return [];
   const raw = await SecureStore.getItemAsync(BACKGROUND_TARGETS_KEY);
   if (!raw) return [];
 
@@ -161,6 +163,12 @@ async function readBackgroundTargets(): Promise<BackgroundTarget[]> {
 }
 
 async function writeBackgroundTargets(targets: BackgroundTarget[]): Promise<void> {
+  if (Platform.OS === 'web') {
+    if (targets.length > 0) {
+      throw new Error('Background location sharing is available only in the ClubPost mobile app.');
+    }
+    return;
+  }
   if (targets.length === 0) {
     await SecureStore.deleteItemAsync(BACKGROUND_TARGETS_KEY);
     return;
@@ -172,6 +180,7 @@ async function writeBackgroundTargets(targets: BackgroundTarget[]): Promise<void
 }
 
 async function stopTaskIfNoTargets(): Promise<void> {
+  if (Platform.OS === 'web') return;
   const targets = await readBackgroundTargets();
   if (targets.length > 0) return;
 
@@ -190,6 +199,9 @@ export async function isBackgroundLocationEnabled(sessionId: string): Promise<bo
 }
 
 export async function startBackgroundLocationSharing(sessionId: string, userId: string): Promise<void> {
+  if (Platform.OS === 'web') {
+    throw new Error('Background location sharing is available only in the ClubPost mobile app.');
+  }
   const targets = await readBackgroundTargets();
   const nextTargets = [
     ...targets.filter((target) => target.sessionId !== sessionId),
@@ -233,7 +245,7 @@ export async function stopBackgroundLocationSharing(sessionId?: string): Promise
 
 // Task definitions must live at module scope. The root Expo Router layout imports
 // this module so Expo can register the task before the app starts tracking.
-if (!TaskManager.isTaskDefined(LIVE_LOCATION_TASK)) {
+if (Platform.OS !== 'web' && !TaskManager.isTaskDefined(LIVE_LOCATION_TASK)) {
   TaskManager.defineTask(LIVE_LOCATION_TASK, async ({ data, error }) => {
     if (error) {
       console.warn('[live-location] Background task error:', error.message);

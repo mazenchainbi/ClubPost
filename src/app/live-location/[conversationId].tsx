@@ -4,6 +4,7 @@ import {
   Alert,
   AppState,
   Pressable,
+  Platform,
   ScrollView,
   Switch,
   Text,
@@ -13,7 +14,6 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useUser } from '@clerk/expo';
 import * as Location from 'expo-location';
-import { Camera, Map, Marker, type CameraRef } from '@maplibre/maplibre-react-native';
 import type { RealtimeChannel } from '@supabase/supabase-js';
 
 import { useTheme } from '../../../lib/theme-context';
@@ -34,12 +34,12 @@ import {
 } from '../../../lib/live-location';
 import Icon from '../../../components/ui/Icon';
 import Banner from '../../../components/ui/Banner';
+import LiveLocationMap from '../../../components/live-location/LiveLocationMap';
 
 const DURATIONS = [15, 30, 60] as const;
 const SESSION_POLL_INTERVAL_MS = 4_000;
 const LOCATION_SEND_INTERVAL_MS = 5_000;
 const LOCATION_SEND_DISTANCE_METERS = 12;
-const MAP_STYLE_URL = 'https://tiles.openfreemap.org/styles/liberty';
 
 function errorMessage(error: unknown, fallback: string): string {
   if (error instanceof Error && error.message) return error.message;
@@ -73,11 +73,9 @@ export default function LiveLocationScreen() {
   const insets = useSafeAreaInsets();
   const supabase = useSupabase();
   const { user, isLoaded: isUserLoaded } = useUser();
-  const cameraRef = useRef<CameraRef>(null);
   const receiveChannelRef = useRef<RealtimeChannel | null>(null);
   const lastSentRef = useRef<LiveLocationPoint | null>(null);
   const lastSentAtRef = useRef(0);
-  const hasCenteredBothRef = useRef(false);
 
   const params = useLocalSearchParams<{ conversationId: string; title?: string }>();
   const conversationId = Number(params.conversationId);
@@ -179,6 +177,11 @@ export default function LiveLocationScreen() {
 
   useEffect(() => {
     let cancelled = false;
+    if (Platform.OS === 'web') {
+      setBackgroundEnabled(false);
+      return;
+    }
+
     if (!sessionIsActive || !activeSessionId || !currentUserId) {
       setBackgroundEnabled(false);
       if (session?.id) void stopBackgroundLocationSharing(session.id);
@@ -308,42 +311,6 @@ export default function LiveLocationScreen() {
     return () => clearInterval(staleCheck);
   }, [peerLocation]);
 
-  useEffect(() => {
-    hasCenteredBothRef.current = false;
-  }, [activeSessionId]);
-
-  useEffect(() => {
-    if (!ownLocation) return;
-
-    if (peerLocation && !hasCenteredBothRef.current) {
-      hasCenteredBothRef.current = true;
-      const midpointLongitude = (ownLocation.longitude + peerLocation.longitude) / 2;
-      const midpointLatitude = (ownLocation.latitude + peerLocation.latitude) / 2;
-      const coordinateSpan = Math.max(
-        Math.abs(ownLocation.latitude - peerLocation.latitude),
-        Math.abs(ownLocation.longitude - peerLocation.longitude),
-      );
-      const zoom =
-        coordinateSpan > 0.5 ? 8 :
-        coordinateSpan > 0.15 ? 10 :
-        coordinateSpan > 0.05 ? 12 :
-        coordinateSpan > 0.015 ? 14 : 15;
-
-      cameraRef.current?.easeTo({
-        center: [midpointLongitude, midpointLatitude],
-        zoom,
-        duration: 700,
-        easing: 'ease',
-      });
-    } else if (!hasCenteredBothRef.current) {
-      cameraRef.current?.easeTo({
-        center: [ownLocation.longitude, ownLocation.latitude],
-        zoom: 15,
-        duration: 500,
-        easing: 'ease',
-      });
-    }
-  }, [ownLocation, peerLocation]);
 
   const distanceLabel = useMemo(() => {
     if (!ownLocation || !peerLocation) return null;
@@ -467,7 +434,7 @@ export default function LiveLocationScreen() {
   };
 
   const toggleBackgroundSharing = async (enabled: boolean) => {
-    if (!session || !currentUserId || !sessionIsActive || busy) return;
+    if (Platform.OS === 'web' || !session || !currentUserId || !sessionIsActive || busy) return;
     setBusy(true);
     try {
       if (enabled) {
@@ -574,55 +541,12 @@ export default function LiveLocationScreen() {
       ) : sessionIsActive && session ? (
         <View style={{ flex: 1 }}>
           {ownLocation ? (
-            <Map
+            <LiveLocationMap
               key={activeSessionId ?? 'live-location-map'}
-              style={{ flex: 1 }}
-              mapStyle={MAP_STYLE_URL}
-              attribution
-              logo
-              compass
-              scaleBar
-              attributionPosition={{ bottom: 8, right: 8 }}
-              logoPosition={{ bottom: 8, left: 8 }}
-              compassPosition={{ top: 16, right: 16 }}
-              scaleBarPosition={{ top: 16, left: 16 }}
-            >
-              <Camera
-                ref={cameraRef}
-                initialViewState={{
-                  center: [ownLocation.longitude, ownLocation.latitude],
-                  zoom: 15,
-                }}
-              />
-              <Marker lngLat={[ownLocation.longitude, ownLocation.latitude]}>
-                <View
-                  style={{
-                    width: 30,
-                    height: 30,
-                    borderRadius: 20,
-                    backgroundColor: colors.primary,
-                    borderWidth: 4,
-                    borderColor: colors.white,
-                    ...shadows.floating,
-                  }}
-                />
-              </Marker>
-              {peerLocation && (
-                <Marker lngLat={[peerLocation.longitude, peerLocation.latitude]}>
-                  <View
-                    style={{
-                      width: 30,
-                      height: 30,
-                      borderRadius: 20,
-                      backgroundColor: '#E2556A',
-                      borderWidth: 4,
-                      borderColor: colors.white,
-                      ...shadows.floating,
-                    }}
-                  />
-                </Marker>
-              )}
-            </Map>
+              sessionId={activeSessionId ?? 'live-location-map'}
+              ownLocation={ownLocation}
+              peerLocation={peerLocation}
+            />
           ) : (
             <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 24 }}>
               <ActivityIndicator color={colors.primary} size="large" />
@@ -690,24 +614,26 @@ export default function LiveLocationScreen() {
               ...shadows.card,
             }}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-              <View style={{ flex: 1 }}>
-                <Text style={{ color: colors.navy, fontSize: 13, fontWeight: '700' }}>
-                  {tr('liveLocation.backgroundTitle')}
-                </Text>
-                <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3, lineHeight: 15 }}>
-                  {tr('liveLocation.backgroundHint')}
-                </Text>
+            {Platform.OS !== 'web' && (
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: colors.navy, fontSize: 13, fontWeight: '700' }}>
+                    {tr('liveLocation.backgroundTitle')}
+                  </Text>
+                  <Text style={{ color: colors.muted, fontSize: 11, marginTop: 3, lineHeight: 15 }}>
+                    {tr('liveLocation.backgroundHint')}
+                  </Text>
+                </View>
+                <Switch
+                  value={backgroundEnabled}
+                  onValueChange={toggleBackgroundSharing}
+                  disabled={busy}
+                  trackColor={{ false: colors.border, true: colors.tintStrong }}
+                  thumbColor={backgroundEnabled ? colors.primary : colors.white}
+                  accessibilityLabel={tr('liveLocation.backgroundTitle')}
+                />
               </View>
-              <Switch
-                value={backgroundEnabled}
-                onValueChange={toggleBackgroundSharing}
-                disabled={busy}
-                trackColor={{ false: colors.border, true: colors.tintStrong }}
-                thumbColor={backgroundEnabled ? colors.primary : colors.white}
-                accessibilityLabel={tr('liveLocation.backgroundTitle')}
-              />
-            </View>
+            )}
             <Pressable
               onPress={stopSession}
               disabled={busy}
