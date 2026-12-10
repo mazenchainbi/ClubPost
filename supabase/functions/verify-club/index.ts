@@ -40,15 +40,37 @@ Deno.serve(async (req) => {
     if (!userId) return json({ error: 'Not signed in' }, 401);
 
     const { name, description, university_id, facebook_url, instagram_url } = await req.json();
+    const universityId = Number(university_id);
 
-    if (!name || name.trim().length < 3 || !description || description.trim().length < 10 || !university_id) {
-      return json({ status: 'invalid', message: 'Please fill in the name, university and description.' });
+    if (
+      typeof name !== 'string' || name.trim().length < 3 ||
+      typeof description !== 'string' || description.trim().length < 10 ||
+      !Number.isSafeInteger(universityId) || universityId <= 0
+    ) {
+      return json({ status: 'invalid', message: 'A valid university, club name (at least 3 characters) and description (at least 10 characters) are required.' }, 400);
     }
 
     const admin = createClient(
       Deno.env.get('SUPABASE_URL')!,
       Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!,
     );
+
+    // Validate the selected university on the server. The client selection
+    // alone is not trusted because requests can be sent outside the app.
+    const { data: uni, error: universityError } = await admin
+      .from('universities')
+      .select('id, name')
+      .eq('id', universityId)
+      .maybeSingle();
+
+    if (universityError) {
+      console.error('University lookup failed:', universityError.message);
+      return json({ error: 'Could not validate the selected university.' }, 500);
+    }
+
+    if (!uni) {
+      return json({ status: 'invalid', message: 'Please select a valid university.' }, 400);
+    }
 
     // 0. This user already has a live club? Don't create a second one.
     const { data: mine } = await admin.from('clubs').select('id, status').eq('owner_id', userId);
@@ -60,7 +82,7 @@ Deno.serve(async (req) => {
     const { data: existing } = await admin
       .from('clubs')
       .select('id')
-      .eq('university_id', university_id)
+      .eq('university_id', universityId)
       .neq('status', 'rejected')
       .ilike('name', name.trim().replace(/[%_]/g, '\\$&'))
       .limit(1);
@@ -69,8 +91,6 @@ Deno.serve(async (req) => {
     }
 
     // 2. AI check with Google Search grounding (Gemini)
-    const { data: uni } = await admin.from('universities').select('name').eq('id', university_id).single();
-
     const prompt = `Check whether this student club is real.
 Club name: ${name}
 University: ${uni?.name ?? 'unknown'}
@@ -129,7 +149,7 @@ Use "real" only if you find evidence the club exists. Use "unsure" if there is l
     const { error: insertError } = await admin.from('clubs').insert({
       name: name.trim(),
       description: description.trim(),
-      university_id,
+      university_id: universityId,
       facebook_url: facebook_url ?? null,
       instagram_url: instagram_url ?? null,
       status,

@@ -1,6 +1,6 @@
 import { useTheme } from '../../lib/theme-context';
 import { useLanguage } from '../../lib/language-context';
-import { useEffect, useRef, useState, type ComponentRef } from 'react';
+import { useCallback, useEffect, useRef, useState, type ComponentRef } from 'react';
 import { Keyboard, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { useAuth } from '@clerk/expo';
@@ -32,6 +32,7 @@ export default function CreateClubScreen() {
 
   const [universities, setUniversities] = useState<University[]>([]);
   const [loadingUnis, setLoadingUnis] = useState(true);
+  const [universitiesError, setUniversitiesError] = useState<string | null>(null);
   const [selectedUni, setSelectedUni] = useState<University | null>(null);
   const [pickerOpen, setPickerOpen] = useState(false);
 
@@ -44,19 +45,42 @@ export default function CreateClubScreen() {
   const [result, setResult] = useState<Result | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    supabase
-      .from('universities')
-      .select('id, name, avatar_url')
-      .order('name')
-      .then(({ data }) => {
-        setUniversities((data ?? []) as University[]);
-        setLoadingUnis(false);
-      });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  const loadUniversities = useCallback(async () => {
+    setLoadingUnis(true);
+    setUniversitiesError(null);
 
-  const canSubmit = name.trim().length >= 3 && description.trim().length >= 10 && !!selectedUni && !submitting;
+    try {
+      const { data, error: queryError } = await supabase
+        .from('universities')
+        .select('id, name, avatar_url')
+        .order('name');
+
+      if (queryError) throw queryError;
+
+      setUniversities((data ?? []) as University[]);
+    } catch (loadError) {
+      console.warn('Could not load universities:', loadError);
+      setUniversities([]);
+      setUniversitiesError(tr('createClub.universitiesLoadFailed'));
+    } finally {
+      setLoadingUnis(false);
+    }
+  }, [supabase, tr]);
+
+  useEffect(() => {
+    void loadUniversities();
+  }, [loadUniversities]);
+
+  // A valid university selection is mandatory. Keep submission disabled while
+  // universities are loading, unavailable, or not selected.
+  const canSubmit =
+    !loadingUnis &&
+    !universitiesError &&
+    universities.length > 0 &&
+    name.trim().length >= 3 &&
+    description.trim().length >= 10 &&
+    !!selectedUni &&
+    !submitting;
 
   // Tell the user exactly why the button is disabled
   const missing = [
@@ -71,56 +95,74 @@ export default function CreateClubScreen() {
   };
 
   const submit = async () => {
-    if (!selectedUni) return;
+    if (!selectedUni) {
+      setError(tr('createClub.universitySelectionRequired'));
+      setPickerOpen(universities.length > 0);
+      return;
+    }
+
+    if (name.trim().length < 3 || description.trim().length < 10) {
+      setError(tr('createClub.stillNeeded') + ': ' + missing.join(', '));
+      return;
+    }
+
     setSubmitting(true);
     setError(null);
     setResult(null);
     Keyboard.dismiss();
 
-    // Send the Clerk token explicitly so the function always knows who we are
-    const token = await getToken();
-    const { data, error: fnError } = await supabase.functions.invoke('verify-club', {
-      headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-      body: {
-        name: name.trim(),
-        description: description.trim(),
-        university_id: selectedUni.id,
-        // Optional fields: send undefined (not '') when empty
-        facebook_url: facebook.trim() || undefined,
-        instagram_url: instagram.trim() || undefined,
-      },
-    });
+    try {
+      // Send the Clerk token explicitly so the function can verify the owner.
+      const token = await getToken();
+      const { data, error: fnError } = await supabase.functions.invoke('verify-club', {
+        headers: token ? { Authorization: `Bearer ${token}` } : undefined,
+        body: {
+          name: name.trim(),
+          description: description.trim(),
+          university_id: selectedUni.id,
+          facebook_url: facebook.trim() || undefined,
+          instagram_url: instagram.trim() || undefined,
+        },
+      });
 
-    setSubmitting(false);
-
-    if (fnError || !data || data.error) {
-      // read the real error message sent by the function
-      let detail: string = data?.error ?? fnError?.message ?? tr('createClub.unknownError');
-      try {
-        const raw = await (fnError as any)?.context?.text?.();
-        if (raw) {
-          try {
-            const body = JSON.parse(raw);
-            detail = body.error ?? body.message ?? raw;
-          } catch {
-            detail = raw; // e.g. the gateway's "Invalid JWT" or "Function not found"
+      if (fnError || !data || data.error) {
+        let detail: string = data?.error ?? fnError?.message ?? tr('createClub.unknownError');
+        try {
+          const raw = await (fnError as any)?.context?.text?.();
+          if (raw) {
+            try {
+              const body = JSON.parse(raw);
+              detail = body.error ?? body.message ?? raw;
+            } catch {
+              detail = raw;
+            }
+            detail += ` (HTTP ${(fnError as any)?.context?.status ?? '?'})`;
           }
-          detail += ` (HTTP ${(fnError as any)?.context?.status ?? '?'})`;
+        } catch {
+          // Keep the original function error if its response body is unavailable.
         }
-      } catch {}
-      console.warn('verify-club error:', detail);
-      setError(tr('createClub.verificationFailed', { details: detail }));
-      return;
-    }
-    if (data.debug) console.warn('verify-club AI debug:', data.debug);
+        console.warn('verify-club error:', detail);
+        setError(tr('createClub.verificationFailed', { details: detail }));
+        return;
+      }
 
-    const res = data as Result;
-    if (res.status === 'approved' || res.status === 'pending') {
-      await refresh(); // myClub is now set -> the tabs layout lets us in
-      router.replace('/(tabs)');
-      return;
+      if (data.debug) console.warn('verify-club AI debug:', data.debug);
+
+      const res = data as Result;
+      if (res.status === 'approved' || res.status === 'pending') {
+        await refresh();
+        router.replace('/(tabs)');
+        return;
+      }
+
+      setResult(res);
+    } catch (submitError) {
+      const detail = submitError instanceof Error ? submitError.message : String(submitError);
+      console.warn('Club registration failed:', submitError);
+      setError(tr('createClub.verificationFailed', { details: detail }));
+    } finally {
+      setSubmitting(false);
     }
-    setResult(res); // rejected / duplicate / invalid: stay here and show why
   };
 
   const backToStudent = async () => {
@@ -165,14 +207,27 @@ export default function CreateClubScreen() {
           />
 
           <View style={{ marginBottom: 18 }}>
-            <Text style={{ fontSize: 14, fontWeight: '600', color: colors.navy, marginBottom: 8 }}>{tr('createClub.universityLabel')}</Text>
+            <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
+              <Text style={{ fontSize: 14, fontWeight: '600', color: colors.navy }}>
+                {tr('createClub.universityLabel')}
+              </Text>
+              <Text style={{ color: colors.danger, fontSize: 15, fontWeight: '800', marginLeft: 3 }}>*</Text>
+              <Text style={{ color: colors.muted, fontSize: 12, marginLeft: 6 }}>
+                {tr('createClub.requiredLabel')}
+              </Text>
+            </View>
+            <Text style={{ color: colors.muted, fontSize: 12, lineHeight: 17, marginBottom: 8 }}>
+              {tr('createClub.universityRequiredHint')}
+            </Text>
             <PressableScale
+              disabled={loadingUnis || universities.length === 0 || !!universitiesError}
               onPress={() => {
                 Keyboard.dismiss();
                 setPickerOpen(true);
               }}
               accessibilityRole="button"
-              accessibilityLabel={tr('common.selectUniversity')}
+              accessibilityLabel={`${tr('common.selectUniversity')}. ${tr('createClub.requiredLabel')}`}
+              accessibilityState={{ disabled: loadingUnis || universities.length === 0 || !!universitiesError }}
               scaleTo={0.985}
               style={[
                 { backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.border, borderRadius: radii.lg - 4 },
@@ -205,6 +260,26 @@ export default function CreateClubScreen() {
               </Text>
               <Icon name="chevron-down" size={20} color={colors.navy} />
             </PressableScale>
+            {loadingUnis ? (
+              <Text style={{ color: colors.muted, fontSize: 12, marginTop: 7 }}>
+                {tr('clubs.loadingUniversities')}
+              </Text>
+            ) : universitiesError ? (
+              <View style={{ marginTop: 8 }}>
+                <Banner>{universitiesError}</Banner>
+                <Button
+                  label={tr('createClub.retryUniversities')}
+                  size="sm"
+                  variant="secondary"
+                  onPress={() => void loadUniversities()}
+                  style={{ marginTop: 8, alignSelf: 'flex-start' }}
+                />
+              </View>
+            ) : universities.length === 0 ? (
+              <Text style={{ color: colors.danger, fontSize: 12, marginTop: 7 }}>
+                {tr('university.noneAvailable')}
+              </Text>
+            ) : null}
           </View>
 
           <TextField
